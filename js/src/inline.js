@@ -240,6 +240,28 @@ export function escapeMarkdownHeadingEnd(text) {
 // ---------------------------------------------------------------------------
 
 /**
+ * 文字のまま書かれた【文】『文』の括弧を、それぞれコードで囲む（例：【注意】→ `【`注意`】`）。
+ * Markakiで強調になるのは中身のある括弧の組だけなので、中身のない【】や閉じていない【はそのまま残す。
+ * 入れ子（【【文】】）は内側の組から順に囲む。
+ * @param {string} text
+ * @param {ProtectedTokens} tokens
+ * @param {string} open  開き括弧
+ * @param {string} close 閉じ括弧
+ */
+function protectLiteralBracketPairs(text, tokens, open, close) {
+  const pairPattern = new RegExp(`${open}([^${open}${close}]+)${close}`);
+  let result = text;
+  let match = pairPattern.exec(result);
+  while (match !== null) {
+    const before = result.slice(0, match.index);
+    const after = result.slice(match.index + match[0].length);
+    result = before + tokens.store('`' + open + '`') + match[1] + tokens.store('`' + close + '`') + after;
+    match = pairPattern.exec(result);
+  }
+  return result;
+}
+
+/**
  * Markdownの1行（ブロックの記号を除いた中身）を、Markakiのインラインに変換する。
  * @param {string} text
  */
@@ -247,9 +269,15 @@ export function convertInlineToMarkaki(text) {
   const tokens = new ProtectedTokens();
   let result = tokens.protect(text, [CODE_SPAN_PATTERN, LINK_PATTERN, BARE_URL_PATTERN]);
 
-  // HTMLタグの強調
-  result = result.replace(/<strong>(.*?)<\/strong>/g, '【$1】');
-  result = result.replace(/<em>(.*?)<\/em>/g, '『$1』');
+  // 文字のまま書かれたMarkakiの記号は、Markakiでは記法になってしまう。
+  // Markakiにはエスケープがないため、コードで囲んで文字のまま残す（spec 変換方針2）
+  result = protectLiteralBracketPairs(result, tokens, '【', '】');
+  result = protectLiteralBracketPairs(result, tokens, '『', '』');
+  result = result.replace(/（※[０-９]+）/g, (reference) => tokens.store('`' + reference + '`'));
+
+  // HTMLタグの強調。エスケープされたタグ（\<strong>）は文字なので変換しない
+  result = result.replace(/(?<!\\)<strong>(.*?)(?<!\\)<\/strong>/g, '【$1】');
+  result = result.replace(/(?<!\\)<em>(.*?)(?<!\\)<\/em>/g, '『$1』');
 
   // 太字（**文** と __文__）
   result = result.replace(/(?<!\\)\*\*(?=\S)(.+?)(?<=[^\s\\])\*\*/g, '【$1】');
