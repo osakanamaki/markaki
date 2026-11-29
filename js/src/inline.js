@@ -6,10 +6,13 @@ import { asciiDigitsToFullwidth, fullwidthDigitsToAscii, isPunctuation, isWhites
 // 退避（変換してはいけない部分を一時的に記号に置き換える）
 // ---------------------------------------------------------------------------
 
-// 私用領域の文字で「ここに退避した文字列がある」ことを表す。
-const PLACEHOLDER_START = '';
-const PLACEHOLDER_END = '';
-const PLACEHOLDER_PATTERN = /(\d+)/g;
+// 私用領域の文字（U+E000 と U+E001）で「ここに退避した文字列がある」ことを表す。
+// 目印は「U+E000 番号 U+E001」の形。
+const PLACEHOLDER_START = '\uE000';
+const PLACEHOLDER_END = '\uE001';
+const PLACEHOLDER_PATTERN = /\uE000(\d+)\uE001/g;
+/** 入力にもともと含まれている、目印と同じ文字。目印と取り違えないよう、最初に退避する。 */
+const PLACEHOLDER_CHARACTER_PATTERN = /[\uE000\uE001]/g;
 
 /** インラインコード（`文`、``文``）。 */
 export const CODE_SPAN_PATTERN = /(`+)(.+?)(?<!`)\1(?!`)/g;
@@ -35,7 +38,8 @@ class ProtectedTokens {
    * @param {RegExp[]} patterns
    */
   protect(text, patterns) {
-    let result = text;
+    // 入力にある目印と同じ文字は、1文字ずつ退避して目印にする（そのままだと目印と区別できない）
+    let result = text.replace(PLACEHOLDER_CHARACTER_PATTERN, (ch) => this.store(ch));
     for (const pattern of patterns) {
       result = result.replace(pattern, (match) => this.store(match));
     }
@@ -48,13 +52,19 @@ class ProtectedTokens {
     return PLACEHOLDER_START + (this.tokens.length - 1) + PLACEHOLDER_END;
   }
 
-  /** 目印を元の文字列に戻す。退避した文字列の中に目印があっても戻す。 */
+  /**
+   * 目印を元の文字列に戻す。退避した文字列の中に目印があれば、それも戻す。
+   * 退避した文字列の中の目印は、それより前に退避したものだけなので、戻す処理は必ず終わる。
+   * 範囲外の番号の目印は、そのまま残す。
+   */
   restore(text) {
-    let result = text;
-    while (result.includes(PLACEHOLDER_START)) {
-      result = result.replace(PLACEHOLDER_PATTERN, (_, index) => this.tokens[Number(index)]);
-    }
-    return result;
+    return text.replace(PLACEHOLDER_PATTERN, (match, index) => {
+      const token = this.tokens[Number(index)];
+      if (token === undefined) {
+        return match;
+      }
+      return this.restore(token);
+    });
   }
 }
 
