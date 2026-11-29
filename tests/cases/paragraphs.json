@@ -1,0 +1,16 @@
+{
+  "title": "改行と段落・空行",
+  "cases": [
+    { "id": "paragraph-single", "description": "1行の段落", "direction": "both", "markaki": "こんにちは。", "markdown": "こんにちは。" },
+    { "id": "paragraph-line-break", "description": "段落の中の改行は行末に半角スペース2つ", "direction": "both", "markaki": "1行目\n2行目\n3行目", "markdown": "1行目  \n2行目  \n3行目" },
+    { "id": "paragraph-separate", "description": "空行は段落の区切り", "direction": "both", "markaki": "段落1\n\n段落2", "markdown": "段落1\n\n段落2" },
+    { "id": "blank-lines-collapse", "description": "連続した空行は1つにまとめる", "direction": "toMarkdown", "markaki": "段落1\n\n\n\n段落2", "markdown": "段落1\n\n段落2" },
+    { "id": "blank-lines-edges", "description": "先頭と末尾の空行は取り除く", "direction": "toMarkdown", "markaki": "\n\n本文\n\n", "markdown": "本文\n" },
+    { "id": "blank-line-fullwidth-space", "description": "全角スペースだけの行も空行", "direction": "toMarkdown", "markaki": "段落1\n　\n段落2", "markdown": "段落1\n\n段落2" },
+    { "id": "trailing-spaces-removed", "description": "行末の半角スペースは取り除く", "direction": "toMarkdown", "markaki": "本文   ", "markdown": "本文" },
+    { "id": "final-newline-kept", "description": "末尾の改行は入力に合わせる", "direction": "both", "markaki": "本文\n", "markdown": "本文\n" },
+    { "id": "crlf-normalized", "description": "CRLFはLFにする", "direction": "toMarkdown", "markaki": "1行目\r\n2行目", "markdown": "1行目  \n2行目" },
+    { "id": "fullwidth-indent-paragraph", "description": "全角スペースの字下げは本文のまま", "direction": "both", "markaki": "　字下げした段落", "markdown": "　字下げした段落" },
+    { "id": "empty-input", "description": "空の入力", "direction": "both", "markaki": "", "markdown": "" }
+  ]
+}
