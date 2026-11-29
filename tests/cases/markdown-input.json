@@ -21,6 +21,21 @@
     { "id": "md-soft-line-break", "description": "Markdownの改行（スペースなし）もMarkakiでは改行のまま", "direction": "toMarkaki", "markaki": "1行目\n2行目", "markdown": "1行目\n2行目" },
     { "id": "md-blank-lines-collapse", "description": "連続した空行は1つにまとめる", "direction": "toMarkaki", "markaki": "あ\n\nい", "markdown": "あ\n\n\n\nい" },
     { "id": "md-code-block-tilde", "description": "~~~ のコードブロックもそのまま通す", "direction": "both", "markaki": "~~~\n**そのまま**\n~~~", "markdown": "~~~\n**そのまま**\n~~~" },
-    { "id": "md-html-emphasis-tags", "description": "<strong> <em> は【】『』にする", "direction": "toMarkaki", "markaki": "【太字】と『斜体』", "markdown": "<strong>太字</strong>と<em>斜体</em>" }
+    { "id": "md-html-emphasis-tags", "description": "<strong> <em> は【】『』にする", "direction": "toMarkaki", "markaki": "【太字】と『斜体』", "markdown": "<strong>太字</strong>と<em>斜体</em>" },
+    { "id": "md-escaped-html-emphasis-tags", "description": "エスケープされた \\<strong> \\<em> は文字のまま（往復で保たれる）", "direction": "both", "markaki": "<strong>x</strong>と<em>y</em>", "markdown": "\\<strong>x\\</strong>と\\<em>y\\</em>" },
+
+    { "id": "md-literal-bullet-markdown", "description": "エスケープされた行頭の「- 」は、Markakiで項目にならないようコードで囲む", "direction": "toMarkaki", "markaki": "`-` a", "markdown": "\\- a" },
+    { "id": "md-literal-ordered-markdown", "description": "エスケープされた行頭の「1. 」もコードで囲む", "direction": "toMarkaki", "markaki": "`1.` a", "markdown": "1\\. a" },
+    { "id": "md-literal-heading-markdown", "description": "エスケープされた行頭の「# 」もコードで囲む", "direction": "toMarkaki", "markaki": "`#` a", "markdown": "\\# a" },
+    { "id": "md-literal-quote-markdown", "description": "エスケープされた行頭の「> 」もコードで囲む", "direction": "toMarkaki", "markaki": "`>` a", "markdown": "\\> a" },
+    { "id": "md-literal-bullet-markaki", "description": "文字のまま書かれた行頭の「・」は、Markakiで項目にならないようコードで囲む", "direction": "both", "markaki": "`・`りんご", "markdown": "`・`りんご" },
+    { "id": "md-literal-bullet-markaki-to-markaki", "description": "行頭の「・」をコードで囲む", "direction": "toMarkaki", "markaki": "`・`りんご", "markdown": "・りんご" },
+    { "id": "md-literal-heading-markaki", "description": "行頭の「■」もコードで囲む", "direction": "toMarkaki", "markaki": "`■`お知らせ", "markdown": "■お知らせ" },
+    { "id": "md-literal-symbols-in-list-continuation", "description": "項目の続きの行の行頭もコードで囲む", "direction": "toMarkaki", "markaki": "・a\n　`・`b", "markdown": "- a\n  ・b" },
+    { "id": "md-literal-task-in-bullet", "description": "箇条書きの中身の「未）」は、チェックリストにならないようコードで囲む", "direction": "toMarkaki", "markaki": "・`未）`買う", "markdown": "- 未）買う" },
+    { "id": "md-literal-strong-brackets", "description": "文字のまま書かれた【】は、Markakiで太字にならないよう括弧をコードで囲む", "direction": "toMarkaki", "markaki": "`【`注意`】`ください", "markdown": "【注意】ください" },
+    { "id": "md-literal-brackets-round-trip", "description": "コードで囲んだ括弧は往復で保たれる", "direction": "both", "markaki": "`【`注意`】`と`『`題名`』`", "markdown": "`【`注意`】`と`『`題名`』`" },
+    { "id": "md-literal-brackets-with-emphasis", "description": "括弧の中の強調はそのまま変換する", "direction": "toMarkaki", "markaki": "`【`『重要』`】`", "markdown": "【*重要*】" },
+    { "id": "md-literal-footnote-reference", "description": "文字のまま書かれた（※１）もコードで囲む", "direction": "toMarkaki", "markaki": "本文`（※１）`", "markdown": "本文（※１）" }
   ]
 }

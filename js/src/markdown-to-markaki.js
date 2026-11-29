@@ -4,7 +4,7 @@
 // 2. 空行をまとめ、不要な引用の空行を取り除いて出力する。
 // 出力はMarkakiの標準形（全角スペースで字下げ、記号の後に空白なし、区切り線は＝24本、番号は１））。
 
-import { FULLWIDTH_SPACE, asciiDigitsToFullwidth, joinLines, splitLines } from './chars.js';
+import { CIRCLED_NUMBER_CLASS, FULLWIDTH_SPACE, asciiDigitsToFullwidth, joinLines, splitLines } from './chars.js';
 import { isFenceClosing, parseFenceOpening } from './fence.js';
 import { convertInlineToMarkaki } from './inline.js';
 
@@ -281,8 +281,84 @@ class MarkakiListState {
       markdownContentColumn,
       markakiContentPosition: markakiIndent + markakiMarker.length,
     });
-    return FULLWIDTH_SPACE.repeat(markakiIndent) + markakiMarker + convertBodyText(content, isContinued);
+    // 箇条書きの中身が「未）」「済）」で始まると、チェックリストとして読まれてしまうため、コードで囲む
+    let body = convertBodyText(content, isContinued);
+    if (markakiMarker === '・') {
+      body = body.replace(/^(?:未|済)）/, (symbols) => '`' + symbols + '`');
+    }
+    return FULLWIDTH_SPACE.repeat(markakiIndent) + markakiMarker + body;
   }
+}
+
+/**
+ * 行頭にあるとMarkakiのブロックの記法として読まれてしまう書き出し。
+ * Markakiは、Markdownの書き方（- 1. # >）も入力として受け付けるため、それも含める。
+ */
+const MARKAKI_LINE_START_PATTERNS = [
+  // 見出し（■ ◆ ▼）
+  /^[■◆▼]+/,
+  // 区切り線（＝ を3本以上）
+  /^＝{3,}$/,
+  // 脚注の内容（※１））
+  /^※[０-９]+）/,
+  // 引用（＞ と、半角の「> 」）
+  /^＞+/,
+  /^>(?=[ >＞]|$)/,
+  // チェックリスト（未） 済） ・未））
+  /^・?(?:未|済)）/,
+  // 箇条書き（・）
+  /^・/,
+  // 番号付きリスト（１） ①）
+  /^[０-９]+）/,
+  new RegExp(`^${CIRCLED_NUMBER_CLASS}`, 'u'),
+  // Markdownの箇条書き・番号付きリスト（- 1.）。記号の後に空白があるときだけ項目になる
+  /^[-*+](?= )/,
+  /^\d{1,9}[.)](?= )/,
+  // Markdownの見出し（#）。「#」だけの行も見出しになる
+  /^#{1,6}(?= |$)/,
+  // Markdownの区切り線（--- ***）
+  /^(?:-{3,}|\*{3,})$/,
+  // Markdownの脚注の内容（[^1]:）
+  /^\[\^[^\]\s]+\]:/,
+];
+
+/** 引用の外の本文では、~~~ もコードブロックの始まりとして読まれる（引用の中では読まれない）。 */
+const MARKAKI_LINE_START_PATTERNS_OUTSIDE_QUOTE = [...MARKAKI_LINE_START_PATTERNS, /^~{3,}/];
+
+/**
+ * 行頭がMarkakiのブロックの記法として読まれてしまう場合は、その記号をコードで囲む。
+ * Markakiにはエスケープがないため、記号を文字のまま残すときはコードとして逃がす（spec 変換方針2）。
+ * 段落・引用の中身・項目の続きの行など、本文の行に使う。
+ * @param {string} text Markakiのインラインに変換済みの文字列
+ * @param {RegExp[]} patterns 記法として読まれる書き出しのパターン
+ */
+function protectMarkakiLineStart(text, patterns) {
+  const [, indent, rest] = /^([ 　\t]*)(.*)$/.exec(text);
+  for (const pattern of patterns) {
+    const match = pattern.exec(rest);
+    if (match !== null) {
+      return indent + '`' + match[0] + '`' + rest.slice(match[0].length);
+    }
+  }
+  return text;
+}
+
+/**
+ * 本文の行（段落・項目の続きの行）をMarkakiに変換する（インライン変換＋行頭の記号を逃がす）。
+ * @param {string} text
+ * @param {boolean} isContinued 次の行が同じブロックの続きかどうか
+ */
+function convertBodyLine(text, isContinued) {
+  return protectMarkakiLineStart(convertBodyText(text, isContinued), MARKAKI_LINE_START_PATTERNS_OUTSIDE_QUOTE);
+}
+
+/**
+ * 引用の中身の行をMarkakiに変換する（インライン変換＋行頭の記号を逃がす）。
+ * @param {string} text
+ * @param {boolean} isContinued 次の行が引用の続きかどうか
+ */
+function convertQuoteBodyLine(text, isContinued) {
+  return protectMarkakiLineStart(convertBodyText(text, isContinued), MARKAKI_LINE_START_PATTERNS);
 }
 
 // ---------------------------------------------------------------------------
@@ -466,7 +542,7 @@ export function markdownToMarkaki(source, options = {}) {
       list.isOpen() &&
       (!followsCode || measureLeadingSpaces(line) >= list.lastItem().markdownContentColumn)
     ) {
-      const content = convertBodyText(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
+      const content = convertBodyLine(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
       records.push({ kind: 'list', text: FULLWIDTH_SPACE.repeat(list.lastItem().markakiContentPosition) + content });
       index += 1;
       continue;
@@ -474,7 +550,7 @@ export function markdownToMarkaki(source, options = {}) {
 
     // 引用の遅延継続の行（「>」のない行が引用の直後に続く）
     if (previous !== undefined && previous.kind === 'quote' && previous.quoteBlock !== 'empty') {
-      const content = convertBodyText(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, true));
+      const content = convertQuoteBodyLine(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, true));
       records.push({ kind: 'quote', text: '＞'.repeat(previous.depth) + content, depth: previous.depth, quoteBlock: 'text' });
       index += 1;
       continue;
@@ -491,7 +567,7 @@ export function markdownToMarkaki(source, options = {}) {
       leadingSpaces < itemBeforeBlank.markdownContentColumn + 4
     ) {
       const markakiIndent = FULLWIDTH_SPACE.repeat(itemBeforeBlank.markakiContentPosition);
-      const content = convertBodyText(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
+      const content = convertBodyLine(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
       records.push({ kind: 'paragraph', text: markakiIndent + content, markakiIndent });
       index += 1;
       continue;
@@ -516,12 +592,12 @@ export function markdownToMarkaki(source, options = {}) {
     list.reset();
     const paragraphIndent = previous !== undefined && previous.kind === 'paragraph' ? previous.markakiIndent ?? '' : '';
     if (paragraphIndent !== '') {
-      const content = convertBodyText(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
+      const content = convertBodyLine(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
       records.push({ kind: 'paragraph', text: paragraphIndent + content, markakiIndent: paragraphIndent });
     } else {
       records.push({
         kind: 'paragraph',
-        text: convertBodyText(restoreLeadingEntity(line), isContinuedByNextLine(nextLine, false)),
+        text: convertBodyLine(restoreLeadingEntity(line), isContinuedByNextLine(nextLine, false)),
       });
     }
     index += 1;
@@ -551,8 +627,8 @@ function convertQuoteLine(quote, quoteList, isContinued) {
     return { ...record, text: prefix + quoteList.renderItem(listItem, isContinued), quoteBlock: 'list' };
   }
   quoteList.reset();
-  // 中身が「＞」「>」で始まるとネストが深くなってしまうため、コードで囲む
-  const content = protectLeadingSymbols(convertBodyText(quote.content, isContinued), /^[＞>]+/);
+  // 中身の行頭がMarkakiの記法（＞ ■ ・ など）として読まれる場合は、コードで囲む
+  const content = convertQuoteBodyLine(quote.content, isContinued);
   return { ...record, text: prefix + content, quoteBlock: content === '' ? 'empty' : 'text' };
 }
 
