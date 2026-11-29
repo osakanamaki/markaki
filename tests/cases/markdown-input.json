@@ -36,6 +36,11 @@
     { "id": "md-literal-strong-brackets", "description": "文字のまま書かれた【】は、Markakiで太字にならないよう括弧をコードで囲む", "direction": "toMarkaki", "markaki": "`【`注意`】`ください", "markdown": "【注意】ください" },
     { "id": "md-literal-brackets-round-trip", "description": "コードで囲んだ括弧は往復で保たれる", "direction": "both", "markaki": "`【`注意`】`と`『`題名`』`", "markdown": "`【`注意`】`と`『`題名`』`" },
     { "id": "md-literal-brackets-with-emphasis", "description": "括弧の中の強調はそのまま変換する", "direction": "toMarkaki", "markaki": "`【`『重要』`】`", "markdown": "【*重要*】" },
-    { "id": "md-literal-footnote-reference", "description": "文字のまま書かれた（※１）もコードで囲む", "direction": "toMarkaki", "markaki": "本文`（※１）`", "markdown": "本文（※１）" }
+    { "id": "md-literal-footnote-reference", "description": "文字のまま書かれた（※１）もコードで囲む", "direction": "toMarkaki", "markaki": "本文`（※１）`", "markdown": "本文（※１）" },
+    { "id": "md-literal-brackets-adjacent", "description": "隣り合う括弧の組は、間の括弧を1つのコードにまとめる（`` でつながって崩れないように）", "direction": "toMarkaki", "markaki": "`【`重要`】【`至急`】`件名", "markdown": "【重要】【至急】件名" },
+    { "id": "md-literal-brackets-adjacent-round-trip", "description": "1つにまとめたコードは往復で保たれる", "direction": "both", "markaki": "`【`重要`】【`至急`】`件名", "markdown": "`【`重要`】【`至急`】`件名" },
+    { "id": "md-literal-brackets-adjacent-mixed", "description": "【】と『』が隣り合うときもまとめる", "direction": "toMarkaki", "markaki": "`【`a`】『`b`』`", "markdown": "【a】『b』" },
+    { "id": "md-literal-brackets-nested", "description": "入れ子の括弧は、重なった括弧を1つのコードにまとめる", "direction": "toMarkaki", "markaki": "`【【`a`】】`", "markdown": "【【a】】" },
+    { "id": "md-literal-footnote-reference-adjacent", "description": "（※１）と括弧が隣り合うときもまとめる", "direction": "toMarkaki", "markaki": "本文`（※１）【`注`】`", "markdown": "本文（※１）【注】" }
   ]
 }
