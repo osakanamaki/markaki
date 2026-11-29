@@ -1,0 +1,20 @@
+{
+  "title": "太字と斜体",
+  "cases": [
+    { "id": "strong", "description": "【】は太字", "direction": "both", "markaki": "【土曜】は朝から", "markdown": "**土曜**は朝から" },
+    { "id": "emphasis", "description": "『』は斜体", "direction": "both", "markaki": "『特売チラシ』を確認する", "markdown": "*特売チラシ*を確認する" },
+    { "id": "strong-label", "description": "【お知らせ】のようなラベルも太字", "direction": "both", "markaki": "【お知らせ】年末年始の営業", "markdown": "**お知らせ**年末年始の営業" },
+    { "id": "emphasis-in-quote-speech", "description": "会話文の中の『』も斜体", "direction": "both", "markaki": "彼は『行く』と言った", "markdown": "彼は*行く*と言った" },
+    { "id": "strong-punctuation-inside", "description": "中身の端が記号で外に文字が続くときは<strong>", "direction": "both", "markaki": "【「重要」】です", "markdown": "<strong>「重要」</strong>です" },
+    { "id": "strong-punctuation-inside-boundary", "description": "外側が行頭・行末なら記号で始まっても**で出せる", "direction": "both", "markaki": "【「重要」】", "markdown": "**「重要」**" },
+    { "id": "emphasis-punctuation-inside", "description": "中身の端が記号で外に文字が続くときは<em>", "direction": "both", "markaki": "本『（仮）』を読む", "markdown": "本<em>（仮）</em>を読む" },
+    { "id": "strong-and-emphasis-adjacent", "description": "太字と斜体が隣り合うときは、先に変換する太字をタグで出す", "direction": "both", "markaki": "【太字】『斜体』", "markdown": "<strong>太字</strong>*斜体*" },
+    { "id": "emphasis-inside-strong", "description": "太字の中の斜体", "direction": "both", "markaki": "【とても『大事』な話】", "markdown": "**とても*大事*な話**" },
+    { "id": "strong-with-space-inside", "description": "中身の端が空白ならタグで出す", "direction": "both", "markaki": "【 注意 】", "markdown": "<strong> 注意 </strong>" },
+    { "id": "strong-empty", "description": "中身のない【】は記号のまま", "direction": "both", "markaki": "空の【】です", "markdown": "空の【】です" },
+    { "id": "strong-unclosed", "description": "閉じていない【は記号のまま", "direction": "both", "markaki": "【未完", "markdown": "【未完" },
+    { "id": "strong-markdown-input", "description": "同じ行で対になった**も太字として受け付ける", "direction": "toMarkdown", "markaki": "**土曜**は朝から", "markdown": "**土曜**は朝から" },
+    { "id": "strong-markdown-input-ignores-commonmark", "description": "**はCommonMarkの規則に従わず対になれば太字", "direction": "toMarkdown", "markaki": "**「重要」**です", "markdown": "<strong>「重要」</strong>です" },
+    { "id": "strikethrough-passthrough", "description": "打消し線はそのまま通す", "direction": "both", "markaki": "~~中止~~になりました", "markdown": "~~中止~~になりました" }
+  ]
+}

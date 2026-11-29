@@ -1,0 +1,13 @@
+{
+  "title": "項目の続きの行",
+  "cases": [
+    { "id": "continuation-basic", "description": "字下げした行は項目の続き", "direction": "both", "markaki": "・りんご\n・みかん\n　この書き方の例", "markdown": "- りんご\n- みかん  \n  この書き方の例" },
+    { "id": "continuation-multiple", "description": "続きの行が複数続く", "direction": "both", "markaki": "・みかん\n　1行目\n　2行目", "markdown": "- みかん  \n  1行目  \n  2行目" },
+    { "id": "continuation-ordered", "description": "番号付きリストの続きの行は3字下げ", "direction": "both", "markaki": "１）みかん\n　　続き", "markdown": "1. みかん  \n   続き" },
+    { "id": "continuation-nested", "description": "入れ子の項目の続きの行", "direction": "both", "markaki": "・あ\n　・い\n　　続き", "markdown": "- あ\n  - い  \n    続き" },
+    { "id": "continuation-not-deep-enough", "description": "項目より2以上深くなければリストが終わり、空行を補う", "direction": "toMarkdown", "markaki": "・あ\n　・い\n　続かない", "markdown": "- あ\n  - い\n\n　続かない" },
+    { "id": "list-then-paragraph", "description": "字下げのない行が来たらリストは終わり、空行を補う", "direction": "toMarkdown", "markaki": "・りんご\n本文", "markdown": "- りんご\n\n本文" },
+    { "id": "list-blank-then-indented", "description": "空行を挟んだ字下げの行は段落", "direction": "both", "markaki": "・りんご\n\n　字下げした段落", "markdown": "- りんご\n\n　字下げした段落" },
+    { "id": "paragraph-then-list", "description": "段落と箇条書きの間に空行を補う", "direction": "toMarkdown", "markaki": "本文\n・りんご", "markdown": "本文\n\n- りんご" }
+  ]
+}

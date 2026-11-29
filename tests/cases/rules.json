@@ -1,0 +1,13 @@
+{
+  "title": "区切り線",
+  "cases": [
+    { "id": "rule", "description": "＝24本は区切り線", "direction": "both", "markaki": "上\n\n＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝\n\n下", "markdown": "上\n\n---\n\n下" },
+    { "id": "rule-three", "description": "＝3本以上で区切り線", "direction": "toMarkdown", "markaki": "＝＝＝", "markdown": "---" },
+    { "id": "rule-two-is-text", "description": "＝2本は本文", "direction": "both", "markaki": "＝＝", "markdown": "＝＝" },
+    { "id": "rule-blank-before", "description": "区切り線の前には必ず空行を入れる", "direction": "toMarkdown", "markaki": "上\n＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝\n下", "markdown": "上\n\n---\n下" },
+    { "id": "rule-around-list", "description": "区切り線で囲んだ箇条書き", "direction": "toMarkdown", "markaki": "＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝\n・ソフトウェア開発チーム\n　・担当者\n＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝", "markdown": "---\n- ソフトウェア開発チーム\n  - 担当者\n\n---" },
+    { "id": "rule-markdown-input", "description": "Markdownの「---」「***」も受け付ける", "direction": "toMarkdown", "markaki": "---\n\n***", "markdown": "---\n\n---" },
+    { "id": "rule-not-setext", "description": "文字の行の直後の---も区切り線（Setext見出しに対応しない）", "direction": "toMarkdown", "markaki": "文字\n---", "markdown": "文字\n\n---" },
+    { "id": "rule-halfwidth-equals-is-text", "description": "半角の=の行は本文（Markdownではエスケープ）", "direction": "toMarkdown", "markaki": "文字\n===", "markdown": "文字  \n\\===" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "title": "Markdownで記法になる文字のエスケープ",
+  "cases": [
+    { "id": "escape-asterisk", "description": "本文中の*はエスケープ（斜体として受け付けない）", "direction": "both", "markaki": "*印の項目と2*3", "markdown": "\\*印の項目と2\\*3" },
+    { "id": "escape-italic-asterisk", "description": "*文*は斜体ではなく本文", "direction": "toMarkdown", "markaki": "*斜体ではない*", "markdown": "\\*斜体ではない\\*" },
+    { "id": "escape-underscore", "description": "本文中の_はエスケープ", "direction": "both", "markaki": "file_name と _文_", "markdown": "file\\_name と \\_文\\_" },
+    { "id": "escape-tilde", "description": "範囲の~はエスケープ", "direction": "both", "markaki": "1~3日", "markdown": "1\\~3日" },
+    { "id": "escape-html-tag", "description": "HTMLタグはエスケープ", "direction": "both", "markaki": "<b>太字</b>ではない", "markdown": "\\<b>太字\\</b>ではない" },
+    { "id": "escape-less-than", "description": "タグに見えない<はそのまま", "direction": "both", "markaki": "a < b", "markdown": "a < b" },
+    { "id": "escape-entity", "description": "文字参照に見える&はエスケープ", "direction": "both", "markaki": "&amp;と書く", "markdown": "\\&amp;と書く" },
+    { "id": "escape-backslash", "description": "記号の前の\\はエスケープ", "direction": "both", "markaki": "C:\\*.txt", "markdown": "C:\\\\\\*.txt" },
+    { "id": "escape-backslash-before-letter", "description": "文字の前の\\はそのまま", "direction": "both", "markaki": "C:\\Users", "markdown": "C:\\Users" },
+    { "id": "escape-indented-code", "description": "行頭の半角スペース4つは文字参照にする", "direction": "both", "markaki": "    字下げ", "markdown": "&#32;   字下げ" },
+    { "id": "escape-ordered-at-line-end", "description": "行末の「1.」はエスケープ", "direction": "both", "markaki": "2026.", "markdown": "2026\\." },
+    { "id": "escape-plus-line-start", "description": "行頭の「+」だけの行はエスケープ", "direction": "both", "markaki": "+", "markdown": "\\+" },
+    { "id": "escape-dashes-line", "description": "-2本の行（Setext見出しの下線）はエスケープ", "direction": "both", "markaki": "文字\n\n--", "markdown": "文字\n\n\\--" },
+    { "id": "escape-tilde-fence", "description": "引用の中身の行頭の~~~はエスケープ", "direction": "both", "markaki": "＞~~~", "markdown": "> \\~~~" },
+    { "id": "markaki-symbols-in-code", "description": "記号を文字のまま残したいときはコードで囲む", "direction": "both", "markaki": "`【`は太字の記号", "markdown": "`【`は太字の記号" },
+    { "id": "private-use-start-character", "description": "私用領域の文字 U+E000 はそのまま残す（変換が止まらない）", "direction": "toMarkdown", "markaki": "ab", "markdown": "ab" },
+    { "id": "private-use-placeholder-shape", "description": "目印と同じ形の文字の並びもそのまま残す", "direction": "toMarkdown", "markaki": "a0b【x】", "markdown": "a0b**x**" },
+    { "id": "private-use-only", "description": "U+E000 と U+E001 だけの行", "direction": "toMarkdown", "markaki": "", "markdown": "" }
+  ]
+}

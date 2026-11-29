@@ -1,0 +1,13 @@
+{
+  "title": "入れ子の階層（相対インデント）",
+  "cases": [
+    { "id": "nesting-right-aligned", "description": "番号を右そろえにした例（仕様の表）", "direction": "toMarkdown", "markaki": "　１）あああ\n　　　　１）あいい\n　　　１０）あええ\n　２）いいい\n　９）ううう\n１０）えええ", "markdown": "1. あああ\n   1. あいい\n   10. あええ\n2. いいい\n9. ううう\n10. えええ" },
+    { "id": "nesting-circled-fullwidth", "description": "①の下に全角スペース1つ", "direction": "toMarkdown", "markaki": "①あああ\n　①ああ", "markdown": "1. あああ\n   1. ああ" },
+    { "id": "nesting-circled-halfwidth", "description": "記号の後の半角スペースと半角スペース2つの字下げ", "direction": "toMarkdown", "markaki": "① あああ\n  ① ああ", "markdown": "1. あああ\n   1. ああ" },
+    { "id": "nesting-six-halfwidth", "description": "半角スペース6つの字下げ", "direction": "toMarkdown", "markaki": "１）あああ\n      １）ああ", "markdown": "1. あああ\n   1. ああ" },
+    { "id": "nesting-one-halfwidth-space", "description": "うっかり入った半角スペース1つでは入れ子にならない", "direction": "toMarkdown", "markaki": "・あ\n ・い", "markdown": "- あ\n- い" },
+    { "id": "nesting-back-to-ancestor", "description": "浅くなったら同じ深さの祖先の階層に戻る", "direction": "both", "markaki": "・あ\n　・い\n　　・う\n　・え\n・お", "markdown": "- あ\n  - い\n    - う\n  - え\n- お" },
+    { "id": "nesting-snap-to-nearer", "description": "祖先の間に挟まる深さは近い方の階層に吸着する", "direction": "toMarkdown", "markaki": "・あ\n　　　　・い\n　　　・う", "markdown": "- あ\n  - い\n  - う" },
+    { "id": "nesting-tab-warning", "description": "タブの字下げは警告を出す（幅は2として扱う）", "direction": "toMarkdown", "markaki": "・あ\n\t・い", "markdown": "- あ\n  - い", "warnings": [{ "code": "tab-indent", "line": 2 }] }
+  ]
+}

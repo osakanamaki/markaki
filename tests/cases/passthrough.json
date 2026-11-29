@@ -1,0 +1,15 @@
+{
+  "title": "Markdownのまま使う要素",
+  "cases": [
+    { "id": "code-block", "description": "コードブロックの中は変換しない", "direction": "both", "markaki": "```\n■見出しではない\n【太字ではない】\n\n\n・リストではない\n```", "markdown": "```\n■見出しではない\n【太字ではない】\n\n\n・リストではない\n```" },
+    { "id": "code-block-language", "description": "言語名付きのコードブロック", "direction": "both", "markaki": "```js\nconst a = b * c;\n```", "markdown": "```js\nconst a = b * c;\n```" },
+    { "id": "code-block-after-paragraph", "description": "段落とコードブロックの間に空行を補う", "direction": "toMarkdown", "markaki": "例：\n```\ncode\n```", "markdown": "例：\n\n```\ncode\n```" },
+    { "id": "inline-code", "description": "インラインコードの中は変換しない", "direction": "both", "markaki": "記号 `【】` と `*` はそのまま", "markdown": "記号 `【】` と `*` はそのまま" },
+    { "id": "inline-code-double-backtick", "description": "``で囲んだインラインコード", "direction": "both", "markaki": "``a`b``です", "markdown": "``a`b``です" },
+    { "id": "link", "description": "リンクはそのまま通す", "direction": "both", "markaki": "[公式サイト](https://example.com/a_b)を見る", "markdown": "[公式サイト](https://example.com/a_b)を見る" },
+    { "id": "image", "description": "画像はそのまま通す", "direction": "both", "markaki": "![ロゴ](logo_small.png)", "markdown": "![ロゴ](logo_small.png)" },
+    { "id": "bare-url", "description": "そのまま書いたURLの中はエスケープしない", "direction": "both", "markaki": "詳細は https://example.com/path_to/page を参照", "markdown": "詳細は https://example.com/path_to/page を参照" },
+    { "id": "table", "description": "表はそのまま通す", "direction": "both", "markaki": "| 要素 | 書き方 |\n| --- | --- |\n| 太字 | 【文】 |", "markdown": "| 要素 | 書き方 |\n| --- | --- |\n| 太字 | 【文】 |" },
+    { "id": "table-then-paragraph", "description": "表と段落の間に空行を補う", "direction": "toMarkdown", "markaki": "| a |\n| - |\n本文", "markdown": "| a |\n| - |\n\n本文" }
+  ]
+}

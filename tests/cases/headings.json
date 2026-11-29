@@ -1,0 +1,18 @@
+{
+  "title": "見出し",
+  "cases": [
+    { "id": "heading-1", "description": "■は見出し1", "direction": "both", "markaki": "■見出し", "markdown": "# 見出し" },
+    { "id": "heading-2", "description": "◆は見出し2", "direction": "both", "markaki": "◆見出し", "markdown": "## 見出し" },
+    { "id": "heading-3", "description": "▼は見出し3", "direction": "both", "markaki": "▼見出し", "markdown": "### 見出し" },
+    { "id": "heading-4", "description": "▼▼は見出し4", "direction": "both", "markaki": "▼▼見出し", "markdown": "#### 見出し" },
+    { "id": "heading-5", "description": "▼▼▼は見出し5", "direction": "both", "markaki": "▼▼▼見出し", "markdown": "##### 見出し" },
+    { "id": "heading-6", "description": "▼▼▼▼は見出し6", "direction": "both", "markaki": "▼▼▼▼見出し", "markdown": "###### 見出し" },
+    { "id": "heading-space-after-marker", "description": "記号の後の空白は取り除く", "direction": "toMarkdown", "markaki": "■ 見出し", "markdown": "# 見出し" },
+    { "id": "heading-inline", "description": "見出しの中のインライン記法も変換する", "direction": "both", "markaki": "■【重要】のお知らせ", "markdown": "# **重要**のお知らせ" },
+    { "id": "heading-mailmagazine", "description": "メルマガの▼の行も見出しになる", "direction": "both", "markaki": "▼お申し込みはこちら", "markdown": "### お申し込みはこちら" },
+    { "id": "heading-markdown-input", "description": "Markdownの「# 」も受け付ける", "direction": "toMarkdown", "markaki": "# 見出し\n## 見出し2", "markdown": "# 見出し\n## 見出し2" },
+    { "id": "heading-markdown-no-space", "description": "「#」の後に空白がなければ本文", "direction": "toMarkdown", "markaki": "#タグ", "markdown": "#タグ" },
+    { "id": "heading-not-indented", "description": "字下げした■は見出しにならない", "direction": "toMarkdown", "markaki": "　■見出し", "markdown": "　■見出し" },
+    { "id": "heading-trailing-hash", "description": "見出しの末尾の「 #」はエスケープする", "direction": "both", "markaki": "■番号 #", "markdown": "# 番号 \\#" }
+  ]
+}
