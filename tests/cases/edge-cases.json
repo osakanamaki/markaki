@@ -17,6 +17,8 @@
     { "id": "edge-indented-code-blank-inside", "description": "字下げのコードブロックの間の空行は中身に含め、末尾の空行は含めない", "direction": "toMarkaki", "markaki": "```\na\n\n  b\n```\n\n本文", "markdown": "    a\n\n      b\n\n本文" },
     { "id": "edge-indented-code-with-fence-inside", "description": "中身に ``` の行があれば、囲みを長くする", "direction": "toMarkaki", "markaki": "````\n```\nx\n````", "markdown": "    ```\n    x" },
     { "id": "edge-loose-list-paragraph", "description": "空行を挟んだ項目の続きの段落は、字下げした段落にする（コードではない）", "direction": "toMarkaki", "markaki": "・a\n\n　b 【x】\n　c", "markdown": "- a\n\n    b **x**\n    c" },
+    { "id": "edge-loose-list-two-paragraphs", "description": "空行を挟んだ項目の続きの段落が2つ以上あっても、どれも字下げした段落にする", "direction": "toMarkaki", "markaki": "・a\n\n　b\n\n　c", "markdown": "- a\n\n  b\n\n  c" },
+    { "id": "edge-loose-list-paragraph-then-outside", "description": "項目の続きの段落の後の、字下げのない段落は項目の外", "direction": "toMarkaki", "markaki": "・a\n\n　b\n\nc", "markdown": "- a\n\n  b\n\nc" },
 
     { "id": "edge-fence-closing-indented", "description": "3つまで字下げした ``` もコードブロックの終わり", "direction": "toMarkdown", "markaki": "```\ncode\n   ```\n本文", "markdown": "```\ncode\n   ```\n\n本文" },
 

@@ -384,9 +384,11 @@ export function markdownToMarkaki(source, options = {}) {
     }
 
     if (BLANK_PATTERN.test(line)) {
+      // 項目の続きの段落（markakiIndent を持つ段落）の後の空行では、項目とのつながりを保つ
+      const followsItemParagraph = previous !== undefined && previous.kind === 'paragraph' && previous.markakiIndent !== undefined;
       if (list.isOpen()) {
         itemBeforeBlank = list.lastItem();
-      } else if (previous === undefined || previous.kind !== 'blank') {
+      } else if (previous === undefined || (previous.kind !== 'blank' && !followsItemParagraph)) {
         itemBeforeBlank = null;
       }
       list.reset();
