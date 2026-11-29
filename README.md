@@ -8,6 +8,10 @@ Markaki（マーク書き）は、全角記号で書く日本語向けの表記�
 - 日本語のメール／社内文書で広く用いられる慣習を採用しています。
 - 等幅フォントにおいて、プレーンテキストのまま（プレビュー表示なし）で整形された文章となります。
 
+## プレイグラウンド
+
+ブラウザでMarkakiとMarkdownを相互に変換できます：<https://osakanamaki.github.io/markaki/playground/>
+
 ## サンプル
 
 以下をMarkdownへ変更可能です。
@@ -45,7 +49,7 @@ Markaki（マーク書き）は、全角記号で書く日本語向けの表記�
 ## ToDo
 
 1. [x] [仕様書](docs/spec.md)
-2. [ ] 共通テストスイート（JSON）＋JSライブラリ（同時進行）
-3. [ ] GitHub Pagesで変換プレイグラウンド公開
+2. [x] [共通テストスイート（JSON）](tests/README.md)＋[JSライブラリ](js/src/index.js)（同時進行）
+3. [x] GitHub Pagesで[変換プレイグラウンド](https://osakanamaki.github.io/markaki/playground/)公開
 4. [ ] Bug fixとspec.md・テストスイートへの反映
 5. [ ] Pythonパッケージ
