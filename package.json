@@ -1,0 +1,24 @@
+{
+  "name": "markaki",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Markaki（マーク書き）とMarkdownの相互変換ライブラリ",
+  "type": "module",
+  "exports": {
+    ".": "./js/src/index.js"
+  },
+  "files": [
+    "js/src"
+  ],
+  "scripts": {
+    "test": "node --test \"js/test/**/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/osakanamaki/markaki.git"
+  },
+  "license": "MIT"
+}

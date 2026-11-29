@@ -1,0 +1,42 @@
+/**
+ * Markaki（マーク書き）変換ライブラリの公開API。
+ *
+ * - toMarkdown(markakiText, options) : Markaki → Markdown
+ * - toMarkaki(markdownText, options) : Markdown → Markaki
+ *
+ * options.onWarning を渡すと、変換中の警告を { code, line, message } の形で受け取れる。
+ */
+
+export const VERSION = '0.0.1';
+
+/**
+ * @typedef {object} Warning
+ * @property {string} code     警告の種類（例：'tab-indent'）
+ * @property {number} line     入力の行番号（1始まり）
+ * @property {string} message  人間向けの説明
+ */
+
+/**
+ * @typedef {object} ConvertOptions
+ * @property {(warning: Warning) => void} [onWarning]
+ */
+
+/**
+ * MarkakiをMarkdownに変換する。
+ * @param {string} markakiText
+ * @param {ConvertOptions} [options]
+ * @returns {string}
+ */
+export function toMarkdown(markakiText, options = {}) {
+  throw new Error('toMarkdown は未実装です');
+}
+
+/**
+ * MarkdownをMarkakiに変換する。
+ * @param {string} markdownText
+ * @param {ConvertOptions} [options]
+ * @returns {string}
+ */
+export function toMarkaki(markdownText, options = {}) {
+  throw new Error('toMarkaki は未実装です');
+}
