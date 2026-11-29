@@ -20,7 +20,7 @@
     { "id": "md-hard-break-backslash", "description": "行末の「\\」の改行は取り除く", "direction": "toMarkaki", "markaki": "1行目\n2行目", "markdown": "1行目\\\n2行目" },
     { "id": "md-soft-line-break", "description": "Markdownの改行（スペースなし）もMarkakiでは改行のまま", "direction": "toMarkaki", "markaki": "1行目\n2行目", "markdown": "1行目\n2行目" },
     { "id": "md-blank-lines-collapse", "description": "連続した空行は1つにまとめる", "direction": "toMarkaki", "markaki": "あ\n\nい", "markdown": "あ\n\n\n\nい" },
-    { "id": "md-code-block-tilde", "description": "~~~ のコードブロックもそのまま通す", "direction": "toMarkaki", "markaki": "~~~\n**そのまま**\n~~~", "markdown": "~~~\n**そのまま**\n~~~" },
+    { "id": "md-code-block-tilde", "description": "~~~ のコードブロックもそのまま通す", "direction": "both", "markaki": "~~~\n**そのまま**\n~~~", "markdown": "~~~\n**そのまま**\n~~~" },
     { "id": "md-html-emphasis-tags", "description": "<strong> <em> は【】『』にする", "direction": "toMarkaki", "markaki": "【太字】と『斜体』", "markdown": "<strong>太字</strong>と<em>斜体</em>" }
   ]
 }
