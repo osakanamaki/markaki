@@ -12,13 +12,19 @@
     { "id": "edge-trailing-backslash-with-next-line", "description": "次の行があっても行末の「\\」は文字として残す", "direction": "both", "markaki": "C:\\\n次の行", "markdown": "C:\\\\  \n次の行" },
     { "id": "edge-trailing-backslash-last-line", "description": "続きの行がない行末の「\\」は改行の記号ではない", "direction": "toMarkaki", "markaki": "C:\\", "markdown": "C:\\" },
 
-    { "id": "edge-indented-code-to-markaki", "description": "字下げのコードブロックの中身は変換しない", "direction": "toMarkaki", "markaki": "    a*b*c", "markdown": "    a*b*c" },
-    { "id": "edge-indented-code-after-blank", "description": "空行の後の字下げのコードブロック", "direction": "toMarkaki", "markaki": "本文\n\n    x = a_b", "markdown": "本文\n\n    x = a_b" },
+    { "id": "edge-indented-code-to-markaki", "description": "字下げのコードブロックは ``` の囲みにし、中身は変換しない", "direction": "toMarkaki", "markaki": "```\na*b*c\n```", "markdown": "    a*b*c" },
+    { "id": "edge-indented-code-after-blank", "description": "空行の後の字下げのコードブロック", "direction": "toMarkaki", "markaki": "本文\n\n```\nx = a_b\n```", "markdown": "本文\n\n    x = a_b" },
+    { "id": "edge-indented-code-blank-inside", "description": "字下げのコードブロックの間の空行は中身に含め、末尾の空行は含めない", "direction": "toMarkaki", "markaki": "```\na\n\n  b\n```\n\n本文", "markdown": "    a\n\n      b\n\n本文" },
+    { "id": "edge-indented-code-with-fence-inside", "description": "中身に ``` の行があれば、囲みを長くする", "direction": "toMarkaki", "markaki": "````\n```\nx\n````", "markdown": "    ```\n    x" },
+    { "id": "edge-loose-list-paragraph", "description": "空行を挟んだ項目の続きの段落は、字下げした段落にする（コードではない）", "direction": "toMarkaki", "markaki": "・a\n\n　b 【x】\n　c", "markdown": "- a\n\n    b **x**\n    c" },
 
     { "id": "edge-fence-closing-indented", "description": "3つまで字下げした ``` もコードブロックの終わり", "direction": "toMarkdown", "markaki": "```\ncode\n   ```\n本文", "markdown": "```\ncode\n   ```\n\n本文" },
 
     { "id": "edge-code-block-in-bullet", "description": "箇条書きの中のコードブロックは中身を変換しない", "direction": "both", "markaki": "・項目\n　```\n　【code】 *x*\n\n　```", "markdown": "- 項目\n  ```\n  【code】 *x*\n\n  ```" },
     { "id": "edge-code-block-in-ordered", "description": "番号付きリストの中のコードブロック", "direction": "both", "markaki": "１）項目\n　　```js\n　　const a = b_c;\n　　```\n２）次", "markdown": "1. 項目\n   ```js\n   const a = b_c;\n   ```\n2. 次" },
+    { "id": "edge-code-block-in-bullet-tab", "description": "箇条書きの中のコードブロックで、タブで字下げした行も中身を残す", "direction": "toMarkaki", "markaki": "・a\n　```\n　  x\n　```", "markdown": "- a\n  ```\n\tx\n  ```" },
+    { "id": "edge-code-block-in-bullet-unclosed-to-markaki", "description": "項目の字下げに届かない行で、項目の中のコードブロックは終わる", "direction": "toMarkaki", "markaki": "・a\n　```\n　x\n段落『b』", "markdown": "- a\n  ```\n  x\n段落*b*" },
+    { "id": "edge-code-block-in-bullet-unclosed-to-markdown", "description": "項目の字下げに届かない行で、項目の中のコードブロックは終わる", "direction": "toMarkdown", "markaki": "・a\n　```\n　x\n段落『b』", "markdown": "- a\n  ```\n  x\n\n段落*b*" },
 
     { "id": "edge-heading-content-starts-with-triangle", "description": "中身が▼で始まる見出しは、中身の▼をコードで囲む", "direction": "toMarkaki", "markaki": "▼`▼`foo", "markdown": "### ▼foo" },
     { "id": "edge-heading-content-triangle-round-trip", "description": "コードで囲んだ▼は往復で保たれる", "direction": "both", "markaki": "▼`▼`foo", "markdown": "### `▼`foo" },
@@ -31,6 +37,7 @@
     { "id": "edge-quote-ordered-and-task", "description": "引用の中の番号付きリストとチェックリスト", "direction": "both", "markaki": "＞１）あ\n＞未）い", "markdown": "> 1. あ\n> - [ ] い" },
     { "id": "edge-quote-heading", "description": "引用の中の見出し", "direction": "both", "markaki": "＞■見出し\n＞本文", "markdown": "> # 見出し\n> 本文" },
     { "id": "edge-quote-list-then-text", "description": "引用の中のリストの後の文の前に、中身のない引用の行を入れる", "direction": "both", "markaki": "＞・項目\n＞本文", "markdown": "> - 項目\n>\n> 本文" },
+    { "id": "edge-quote-text-then-ordered", "description": "引用の中の文の後のリストの前にも、中身のない引用の行を入れる", "direction": "both", "markaki": "＞本文\n＞２）項目", "markdown": "> 本文\n>\n> 2. 項目" },
     { "id": "edge-quote-markdown-bullet-input", "description": "引用の中のMarkdownの箇条書きも受け付ける", "direction": "toMarkdown", "markaki": "＞- 項目", "markdown": "> - 項目" },
     { "id": "edge-quote-content-starts-with-gt", "description": "引用の中身が「>」で始まるときはコードで囲む", "direction": "toMarkaki", "markaki": "＞`>` 文", "markdown": "> \\> 文" }
   ]

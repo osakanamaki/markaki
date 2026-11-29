@@ -69,6 +69,72 @@ function measureLeadingSpaces(line) {
 }
 
 /**
+ * 行頭から、指定した幅の分だけ空白を取り除く（タブは幅4）。
+ * 途中で切れるタブは、残りの幅の半角スペースにする。
+ * @param {string} line
+ * @param {number} columns 取り除く幅
+ */
+function removeLeadingColumns(line, columns) {
+  let width = 0;
+  let position = 0;
+  while (position < line.length && width < columns) {
+    const ch = line[position];
+    if (ch === ' ') {
+      width += 1;
+    } else if (ch === '\t') {
+      width += 4;
+    } else {
+      break;
+    }
+    position += 1;
+  }
+  const overshoot = Math.max(width - columns, 0);
+  return ' '.repeat(overshoot) + line.slice(position);
+}
+
+/**
+ * i行目から始まる字下げのコードブロックの行を集める（行頭の半角スペース4つ以上の行と、間の空行）。
+ * 末尾の空行はコードブロックに含めない。
+ * @param {string[]} lines
+ * @param {number} startIndex
+ * @returns {string[]} 字下げを取り除いた中身の行
+ */
+function collectIndentedCode(lines, startIndex) {
+  const codeLines = [];
+  let index = startIndex;
+  while (index < lines.length) {
+    const rawLine = lines[index];
+    if (BLANK_PATTERN.test(rawLine)) {
+      codeLines.push('');
+    } else if (measureLeadingSpaces(rawLine) >= 4) {
+      codeLines.push(removeLeadingColumns(rawLine, 4));
+    } else {
+      break;
+    }
+    index += 1;
+  }
+  while (codeLines.length > 0 && codeLines[codeLines.length - 1] === '') {
+    codeLines.pop();
+  }
+  return codeLines;
+}
+
+/**
+ * コードブロックの囲みの記号を決める。中身に ``` の行があれば、それより長くする。
+ * @param {string[]} codeLines
+ */
+function chooseFenceMarker(codeLines) {
+  let length = 3;
+  for (const codeLine of codeLines) {
+    const run = /^ {0,3}(`+)/.exec(codeLine);
+    if (run !== null && run[1].length >= length) {
+      length = run[1].length + 1;
+    }
+  }
+  return '`'.repeat(length);
+}
+
+/**
  * 次の行が、今の行と同じブロック（段落・引用・項目）の続きかどうか。
  * 行末の「\」が改行の記号になるのは、続きの行があるときだけ。
  * @param {string | undefined} nextLine
@@ -229,6 +295,8 @@ class MarkakiListState {
  * @property {string} text
  * @property {number} [depth]       引用の深さ
  * @property {string} [quoteBlock]  引用の中身の種類 'empty' | 'heading' | 'list' | 'text'
+ * @property {boolean} [isCode]     リスト項目の中のコードブロックの行
+ * @property {string} [markakiIndent] 空行を挟んだ項目の続きの段落の字下げ（全角スペース）
  */
 
 /**
@@ -251,6 +319,9 @@ export function markdownToMarkaki(source, options = {}) {
    */
   let openCode = null;
 
+  /** 空行の直前で開いていたリストの最後の項目。空行の後の、項目の続きの段落の判定に使う。 */
+  let itemBeforeBlank = null;
+
   let index = 0;
   while (index < lines.length) {
     const rawLine = lines[index];
@@ -264,9 +335,13 @@ export function markdownToMarkaki(source, options = {}) {
           openCode = null;
         }
       } else {
-        const removable = Math.min(measureLeadingSpaces(rawLine), openCode.column);
-        const content = rawLine.slice(removable);
-        records.push({ kind: 'list', text: content === '' ? '' : openCode.markakiIndent + content });
+        // 項目の本文の開始列に届かない行が来たら、項目もコードブロックも終わる。その行は改めて判定する
+        if (!BLANK_PATTERN.test(rawLine) && measureLeadingSpaces(rawLine) < openCode.column) {
+          openCode = null;
+          continue;
+        }
+        const content = removeLeadingColumns(rawLine, openCode.column);
+        records.push({ kind: 'list', text: content === '' ? '' : openCode.markakiIndent + content, isCode: true });
         if (isFenceClosing(content, openCode.fence)) {
           openCode = null;
         }
@@ -287,11 +362,12 @@ export function markdownToMarkaki(source, options = {}) {
     if (previous !== undefined && previous.kind === 'list' && list.isOpen()) {
       const column = list.lastItem().markdownContentColumn;
       if (measureLeadingSpaces(line) >= column) {
-        const fence = parseFenceOpening(line.slice(column));
+        const fenceLine = removeLeadingColumns(line, column);
+        const fence = parseFenceOpening(fenceLine);
         if (fence !== null) {
           const markakiIndent = FULLWIDTH_SPACE.repeat(list.lastItem().markakiContentPosition);
           openCode = { fence, column, markakiIndent };
-          records.push({ kind: 'list', text: markakiIndent + line.slice(column) });
+          records.push({ kind: 'list', text: markakiIndent + fenceLine, isCode: true });
           index += 1;
           continue;
         }
@@ -308,6 +384,11 @@ export function markdownToMarkaki(source, options = {}) {
     }
 
     if (BLANK_PATTERN.test(line)) {
+      if (list.isOpen()) {
+        itemBeforeBlank = list.lastItem();
+      } else if (previous === undefined || previous.kind !== 'blank') {
+        itemBeforeBlank = null;
+      }
       list.reset();
       records.push({ kind: 'blank', text: '' });
       index += 1;
@@ -375,7 +456,14 @@ export function markdownToMarkaki(source, options = {}) {
     }
 
     // 項目の続きの行（字下げした行と、Markdownの遅延継続の行）
-    if (previous !== undefined && previous.kind === 'list' && list.isOpen()) {
+    // ただしコードブロックの直後は遅延継続にならず、本文の開始列まで字下げした行だけが続き
+    const followsCode = previous !== undefined && previous.isCode === true;
+    if (
+      previous !== undefined &&
+      previous.kind === 'list' &&
+      list.isOpen() &&
+      (!followsCode || measureLeadingSpaces(line) >= list.lastItem().markdownContentColumn)
+    ) {
       const content = convertBodyText(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
       records.push({ kind: 'list', text: FULLWIDTH_SPACE.repeat(list.lastItem().markakiContentPosition) + content });
       index += 1;
@@ -390,20 +478,50 @@ export function markdownToMarkaki(source, options = {}) {
       continue;
     }
 
-    // 字下げのコードブロック（行頭の半角スペース4つ以上）。段落の途中では段落の続きになる
-    if (measureLeadingSpaces(line) >= 4 && (previous === undefined || previous.kind !== 'paragraph')) {
-      list.reset();
-      records.push({ kind: 'code', text: rawLine });
+    // 空行を挟んだ、リスト項目の続きの段落（項目の本文の開始列から、4つ未満の字下げ）。
+    // Markakiでは空行でリストが終わるため、項目の本文の位置まで全角スペースで字下げした段落にする
+    const leadingSpaces = measureLeadingSpaces(line);
+    if (
+      previous !== undefined &&
+      previous.kind === 'blank' &&
+      itemBeforeBlank !== null &&
+      leadingSpaces >= itemBeforeBlank.markdownContentColumn &&
+      leadingSpaces < itemBeforeBlank.markdownContentColumn + 4
+    ) {
+      const markakiIndent = FULLWIDTH_SPACE.repeat(itemBeforeBlank.markakiContentPosition);
+      const content = convertBodyText(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
+      records.push({ kind: 'paragraph', text: markakiIndent + content, markakiIndent });
       index += 1;
       continue;
     }
 
-    // 段落
+    // 字下げのコードブロック（行頭の半角スペース4つ以上）。段落の途中では段落の続きになる。
+    // Markakiには字下げのコードブロックがないため、``` の囲みにする
+    if (leadingSpaces >= 4 && (previous === undefined || previous.kind !== 'paragraph')) {
+      list.reset();
+      const codeLines = collectIndentedCode(lines, index);
+      const marker = chooseFenceMarker(codeLines);
+      records.push({ kind: 'code', text: marker });
+      for (const codeLine of codeLines) {
+        records.push({ kind: 'code', text: codeLine });
+      }
+      records.push({ kind: 'code', text: marker });
+      index += codeLines.length;
+      continue;
+    }
+
+    // 段落。項目の続きの段落の後の行は、同じ字下げにそろえる
     list.reset();
-    records.push({
-      kind: 'paragraph',
-      text: convertBodyText(restoreLeadingEntity(line), isContinuedByNextLine(nextLine, false)),
-    });
+    const paragraphIndent = previous !== undefined && previous.kind === 'paragraph' ? previous.markakiIndent ?? '' : '';
+    if (paragraphIndent !== '') {
+      const content = convertBodyText(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
+      records.push({ kind: 'paragraph', text: paragraphIndent + content, markakiIndent: paragraphIndent });
+    } else {
+      records.push({
+        kind: 'paragraph',
+        text: convertBodyText(restoreLeadingEntity(line), isContinuedByNextLine(nextLine, false)),
+      });
+    }
     index += 1;
   }
 
@@ -444,6 +562,7 @@ function convertQuoteLine(quote, quoteList, isContinued) {
  * Markaki → Markdown で遅延継続を防ぐために入れた、中身のない引用の行かどうか。Markakiには不要。
  * - ネストが浅くなる所（「> > 文」「>」「> 文」の「>」）
  * - 引用の中のリストの直後に文が続く所（「> - 項目」「>」「> 文」の「>」）
+ * - 引用の中の文の直後にリストが続く所（「> 文」「>」「> 2. 項目」の「>」）
  */
 function isSeparatorQuote(previous, current, next) {
   if (current.kind !== 'quote' || current.quoteBlock !== 'empty') {
@@ -458,7 +577,12 @@ function isSeparatorQuote(previous, current, next) {
   if (previous.depth > current.depth) {
     return true;
   }
-  return previous.depth === current.depth && previous.quoteBlock === 'list' && next.quoteBlock === 'text';
+  if (previous.depth !== current.depth) {
+    return false;
+  }
+  const listThenText = previous.quoteBlock === 'list' && next.quoteBlock === 'text';
+  const textThenList = previous.quoteBlock === 'text' && next.quoteBlock === 'list';
+  return listThenText || textThenList;
 }
 
 /**

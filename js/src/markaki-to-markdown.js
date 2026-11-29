@@ -283,8 +283,9 @@ export function markakiToMarkdown(source, options = {}) {
   let quoteListDepth = 0;
 
   /**
-   * 開いているコードブロック。リストの中なら column（Markdownの字下げ）と indent（Markakiの字下げ）を持つ。
-   * @type {{ fence: import('./fence.js').Fence, column: number | null, indent: string } | null}
+   * 開いているコードブロック。リストの中なら column（Markdownの字下げ）と indent（Markakiの字下げ）、
+   * minimumIndentWidth（項目の中にとどまるのに必要な字下げの幅）を持つ。
+   * @type {{ fence: import('./fence.js').Fence, column: number | null, indent: string, minimumIndentWidth: number } | null}
    */
   let openCode = null;
 
@@ -301,6 +302,12 @@ export function markakiToMarkdown(source, options = {}) {
           openCode = null;
         }
       } else {
+        // 項目の字下げに届かない行が来たら、項目もコードブロックも終わる。その行は改めて判定する
+        const rawIndent = INDENT_PATTERN.exec(rawLine)[1];
+        if (!BLANK_PATTERN.test(rawLine) && measureIndentWidth(rawIndent) < openCode.minimumIndentWidth) {
+          openCode = null;
+          continue;
+        }
         const content = removeIndent(rawLine, openCode.indent);
         const text = content === '' ? '' : ' '.repeat(openCode.column) + content;
         records.push({ kind: 'list', text, isContinuation: true, isCode: true });
@@ -325,7 +332,7 @@ export function markakiToMarkdown(source, options = {}) {
       const fence = parseFenceOpening(indentedRest);
       if (fence !== null) {
         const column = list.lastContentColumn();
-        openCode = { fence, column, indent };
+        openCode = { fence, column, indent, minimumIndentWidth: list.lastItem.indentWidth + 2 };
         records.push({ kind: 'list', text: ' '.repeat(column) + indentedRest, isContinuation: true, isCode: true });
         index += 1;
         continue;
@@ -335,7 +342,7 @@ export function markakiToMarkdown(source, options = {}) {
     const fence = parseFenceOpening(line);
     if (fence !== null) {
       list.reset();
-      openCode = { fence, column: null, indent: '' };
+      openCode = { fence, column: null, indent: '', minimumIndentWidth: 0 };
       records.push({ kind: 'code', text: rawLine });
       index += 1;
       continue;
@@ -513,6 +520,7 @@ function needsBlankLineBetween(previous, current) {
  * 引用の行の間に、中身のない引用の行（>）が必要かどうか。
  * - ネストが浅くなるとき：「> > 文」の直後の「> 文」は、遅延継続で深い方の引用に含まれてしまう
  * - 引用の中のリストの直後に文が続くとき：遅延継続で項目に含まれてしまう
+ * - 引用の中の文の直後にリストが続くとき：「1.」以外で始まる番号付きリストは段落を中断できず、文の続きになってしまう
  */
 function needsEmptyQuoteLineBetween(previous, current) {
   if (previous.kind !== 'quote' || current.kind !== 'quote') {
@@ -524,7 +532,12 @@ function needsEmptyQuoteLineBetween(previous, current) {
   if (current.depth < previous.depth) {
     return true;
   }
-  return current.depth === previous.depth && previous.quoteBlock === 'list' && current.quoteBlock === 'text';
+  if (current.depth !== previous.depth) {
+    return false;
+  }
+  const listThenText = previous.quoteBlock === 'list' && current.quoteBlock === 'text';
+  const textThenList = previous.quoteBlock === 'text' && current.quoteBlock === 'list';
+  return listThenText || textThenList;
 }
 
 /**
