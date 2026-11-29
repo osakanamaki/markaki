@@ -4,7 +4,7 @@
 // 2. 空行をまとめ、不要な引用の空行を取り除いて出力する。
 // 出力はMarkakiの標準形（全角スペースで字下げ、記号の後に空白なし、区切り線は＝24本、番号は１））。
 
-import { FULLWIDTH_SPACE, asciiDigitsToFullwidth, joinLines, splitLines } from './chars.js';
+import { CIRCLED_NUMBER_CLASS, FULLWIDTH_SPACE, asciiDigitsToFullwidth, joinLines, splitLines } from './chars.js';
 import { convertInlineToMarkaki } from './inline.js';
 
 // ---------------------------------------------------------------------------
@@ -82,6 +82,60 @@ function restoreLeadingEntity(text) {
 /** 本文をMarkakiのインラインに変換する。 */
 function convertBodyText(text) {
   return convertInlineToMarkaki(removeHardBreakBackslash(text));
+}
+
+/**
+ * 行頭にあるとMarkakiのブロックの記法として読まれてしまう書き出し。
+ * Markakiは、Markdownの書き方（- 1. # >）も入力として受け付けるため、それも含める。
+ */
+const MARKAKI_LINE_START_PATTERNS = [
+  // 見出し（■ ◆ ▼）
+  /^[■◆▼]+/,
+  // 区切り線（＝ を3本以上）
+  /^＝{3,}$/,
+  // 脚注の内容（※１））
+  /^※[０-９]+）/,
+  // 引用（＞ と、半角の「> 」）
+  /^＞+/,
+  /^>(?=[ >＞]|$)/,
+  // チェックリスト（未） 済） ・未））
+  /^・?(?:未|済)）/,
+  // 箇条書き（・）
+  /^・/,
+  // 番号付きリスト（１） ①）
+  /^[０-９]+）/,
+  new RegExp(`^${CIRCLED_NUMBER_CLASS}`, 'u'),
+  // Markdownの箇条書き・番号付きリスト（- 1.）。記号の後に空白があるときだけ項目になる
+  /^[-*+](?= )/,
+  /^\d{1,9}[.)](?= )/,
+  // Markdownの見出し（#）。「#」だけの行も見出しになる
+  /^#{1,6}(?= |$)/,
+  // Markdownの区切り線（--- ***）
+  /^(?:-{3,}|\*{3,})$/,
+  // Markdownの脚注の内容（[^1]:）
+  /^\[\^[^\]\s]+\]:/,
+];
+
+/**
+ * 行頭がMarkakiのブロックの記法として読まれてしまう場合は、その記号をコードで囲む。
+ * Markakiにはエスケープがないため、記号を文字のまま残すときはコードとして逃がす（spec 変換方針2）。
+ * 段落・引用の中身・項目の続きの行など、本文の行に使う。
+ * @param {string} text Markakiのインラインに変換済みの文字列
+ */
+function protectMarkakiLineStart(text) {
+  const [, indent, rest] = /^([ 　\t]*)(.*)$/.exec(text);
+  for (const pattern of MARKAKI_LINE_START_PATTERNS) {
+    const match = pattern.exec(rest);
+    if (match !== null) {
+      return indent + '`' + match[0] + '`' + rest.slice(match[0].length);
+    }
+  }
+  return text;
+}
+
+/** 本文の行をMarkakiに変換する（インライン変換＋行頭の記号を逃がす）。 */
+function convertBodyLine(text) {
+  return protectMarkakiLineStart(convertBodyText(text));
 }
 
 // ---------------------------------------------------------------------------
@@ -195,7 +249,7 @@ export function markdownToMarkaki(source, options = {}) {
     if (QUOTE_PATTERN.test(line)) {
       endList();
       const quote = parseQuote(line);
-      const content = convertBodyText(quote.content);
+      const content = convertBodyLine(quote.content);
       records.push({
         kind: 'quote',
         text: '＞'.repeat(quote.depth) + content,
@@ -246,9 +300,14 @@ export function markdownToMarkaki(source, options = {}) {
         markdownContentColumn,
         markakiContentPosition: markakiIndent + markakiMarker.length,
       });
+      // 箇条書きの中身が「未）」「済）」で始まると、チェックリストとして読まれてしまうため、コードで囲む
+      let body = convertBodyText(content);
+      if (markakiMarker === '・') {
+        body = body.replace(/^(?:未|済)）/, (symbols) => '`' + symbols + '`');
+      }
       records.push({
         kind: 'list',
-        text: FULLWIDTH_SPACE.repeat(markakiIndent) + markakiMarker + convertBodyText(content),
+        text: FULLWIDTH_SPACE.repeat(markakiIndent) + markakiMarker + body,
       });
       index += 1;
       continue;
@@ -257,7 +316,7 @@ export function markdownToMarkaki(source, options = {}) {
     // 項目の続きの行（字下げした行と、Markdownの遅延継続の行）
     if (previous !== undefined && previous.kind === 'list' && listStack.length > 0) {
       const lastItem = listStack[listStack.length - 1];
-      const content = convertBodyText(line.replace(/^[ \t]+/, ''));
+      const content = convertBodyLine(line.replace(/^[ \t]+/, ''));
       records.push({ kind: 'list', text: FULLWIDTH_SPACE.repeat(lastItem.markakiContentPosition) + content });
       index += 1;
       continue;
@@ -265,7 +324,7 @@ export function markdownToMarkaki(source, options = {}) {
 
     // 引用の遅延継続の行（「>」のない行が引用の直後に続く）
     if (previous !== undefined && previous.kind === 'quote' && !previous.isEmptyQuote) {
-      const content = convertBodyText(line.replace(/^[ \t]+/, ''));
+      const content = convertBodyLine(line.replace(/^[ \t]+/, ''));
       records.push({ kind: 'quote', text: '＞'.repeat(previous.depth) + content, depth: previous.depth, isEmptyQuote: false });
       index += 1;
       continue;
@@ -273,7 +332,7 @@ export function markdownToMarkaki(source, options = {}) {
 
     // 段落
     endList();
-    records.push({ kind: 'paragraph', text: convertBodyText(restoreLeadingEntity(line)) });
+    records.push({ kind: 'paragraph', text: convertBodyLine(restoreLeadingEntity(line)) });
     index += 1;
   }
 
