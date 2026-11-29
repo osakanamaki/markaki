@@ -1,0 +1,51 @@
+name: pages
+
+# main に push されたら、テストを通したうえでプレイグラウンドを GitHub Pages に配信する。
+# 配信する内容：
+#   _site/index.html        → playground/ へ案内するページ
+#   _site/playground/       → プレイグラウンド
+#   _site/js/src/           → 変換ライブラリ（プレイグラウンドが読み込む）
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - run: npm test
+      - name: 配信するファイルを集める
+        run: |
+          mkdir -p _site/js
+          cp -r playground _site/playground
+          cp -r js/src _site/js/src
+          cp pages/index.html _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}playground/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

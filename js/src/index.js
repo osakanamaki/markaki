@@ -7,6 +7,9 @@
  * options.onWarning を渡すと、変換中の警告を { code, line, message } の形で受け取れる。
  */
 
+import { markakiToMarkdown } from './markaki-to-markdown.js';
+import { markdownToMarkaki } from './markdown-to-markaki.js';
+
 export const VERSION = '0.0.1';
 
 /**
@@ -28,7 +31,7 @@ export const VERSION = '0.0.1';
  * @returns {string}
  */
 export function toMarkdown(markakiText, options = {}) {
-  throw new Error('toMarkdown は未実装です');
+  return markakiToMarkdown(markakiText, options);
 }
 
 /**
@@ -38,5 +41,5 @@ export function toMarkdown(markakiText, options = {}) {
  * @returns {string}
  */
 export function toMarkaki(markdownText, options = {}) {
-  throw new Error('toMarkaki は未実装です');
+  return markdownToMarkaki(markdownText, options);
 }

@@ -1,0 +1,16 @@
+{
+  "title": "引用と警告メッセージ",
+  "cases": [
+    { "id": "quote", "description": "＞は引用", "direction": "both", "markaki": "＞引用文", "markdown": "> 引用文" },
+    { "id": "quote-line-break", "description": "引用の連続した行は行末に半角スペース2つ", "direction": "both", "markaki": "＞1行目\n＞2行目", "markdown": "> 1行目  \n> 2行目" },
+    { "id": "quote-nested", "description": "＞＞はネスト。ネストが変わる直前の行には改行のスペースを付けない", "direction": "both", "markaki": "＞店長いわく\n＞＞今週は野菜が安い", "markdown": "> 店長いわく\n> > 今週は野菜が安い" },
+    { "id": "quote-nest-shallower", "description": "ネストが浅くなるときは、間に中身のない引用の行を入れる", "direction": "both", "markaki": "＞＞深い\n＞浅い", "markdown": "> > 深い\n>\n> 浅い" },
+    { "id": "quote-markdown-input", "description": "半角の「> 」も受け付ける", "direction": "toMarkdown", "markaki": "> 引用文\n> > 深い", "markdown": "> 引用文\n> > 深い" },
+    { "id": "quote-halfwidth-no-space", "description": "半角の「>」の後に空白がなければ本文（Markdownではエスケープ）", "direction": "toMarkdown", "markaki": ">引用ではない", "markdown": "\\>引用ではない" },
+    { "id": "quote-empty-line", "description": "中身のない引用の行", "direction": "both", "markaki": "＞1段落目\n＞\n＞2段落目", "markdown": "> 1段落目\n>\n> 2段落目" },
+    { "id": "quote-inline", "description": "引用の中のインライン記法", "direction": "both", "markaki": "＞【重要】です", "markdown": "> **重要**です" },
+    { "id": "quote-then-paragraph", "description": "引用と段落の間に空行を補う", "direction": "toMarkdown", "markaki": "＞引用\n本文", "markdown": "> 引用\n\n本文" },
+    { "id": "alert-note", "description": "＞[!NOTE]は警告メッセージ。1行目の行末に改行のスペースは付けない", "direction": "both", "markaki": "＞[!NOTE]\n＞閉店は２０時です。", "markdown": "> [!NOTE]\n> 閉店は２０時です。" },
+    { "id": "alert-kinds", "description": "TIP IMPORTANT WARNING CAUTION", "direction": "both", "markaki": "＞[!TIP]\n＞あ\n\n＞[!IMPORTANT]\n＞い\n\n＞[!WARNING]\n＞う\n\n＞[!CAUTION]\n＞え", "markdown": "> [!TIP]\n> あ\n\n> [!IMPORTANT]\n> い\n\n> [!WARNING]\n> う\n\n> [!CAUTION]\n> え" }
+  ]
+}

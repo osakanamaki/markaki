@@ -1,0 +1,27 @@
+{
+  "title": "箇条書き・番号付きリスト・チェックリスト",
+  "cases": [
+    { "id": "bullet", "description": "・は箇条書き", "direction": "both", "markaki": "・財布\n・エコバッグ", "markdown": "- 財布\n- エコバッグ" },
+    { "id": "bullet-nested", "description": "全角スペース1つで1段の入れ子", "direction": "both", "markaki": "・エコバッグ\n　・大きいもの\n　　・とても大きいもの\n・財布", "markdown": "- エコバッグ\n  - 大きいもの\n    - とても大きいもの\n- 財布" },
+    { "id": "bullet-space-after-marker", "description": "記号の後の空白は取り除く", "direction": "toMarkdown", "markaki": "・ 財布", "markdown": "- 財布" },
+    { "id": "bullet-markdown-input", "description": "Markdownの「- 」「* 」「+ 」も受け付ける", "direction": "toMarkdown", "markaki": "- あ\n* い\n+ う", "markdown": "- あ\n- い\n- う" },
+    { "id": "bullet-markdown-no-space", "description": "「-」の後に空白がなければ本文", "direction": "toMarkdown", "markaki": "-あいう", "markdown": "-あいう" },
+    { "id": "bullet-empty", "description": "中身のない項目", "direction": "both", "markaki": "・", "markdown": "-" },
+    { "id": "bullet-content-escape", "description": "項目の中身の行頭の「- 」はエスケープする", "direction": "both", "markaki": "・- ハイフン", "markdown": "- \\- ハイフン" },
+    { "id": "ordered", "description": "１）は番号付きリスト", "direction": "both", "markaki": "１）スーパーへ行く\n２）特売を確認する", "markdown": "1. スーパーへ行く\n2. 特売を確認する" },
+    { "id": "ordered-circled", "description": "①も受け付け、出力は１）にそろえる", "direction": "toMarkdown", "markaki": "①あ\n②い\n⑳う\n㉑え\n㊿お", "markdown": "1. あ\n2. い\n20. う\n21. え\n50. お" },
+    { "id": "ordered-many-digits", "description": "１）は桁数に制限がない", "direction": "both", "markaki": "５０）あ\n１００）い", "markdown": "50. あ\n100. い" },
+    { "id": "ordered-not-renumbered", "description": "番号は振り直さない", "direction": "both", "markaki": "１）あ\n３）い\n５）う", "markdown": "1. あ\n3. い\n5. う" },
+    { "id": "ordered-markdown-input", "description": "Markdownの「1. 」「1) 」も受け付ける", "direction": "toMarkdown", "markaki": "1. あああ\n2) いいい", "markdown": "1. あああ\n2. いいい" },
+    { "id": "ordered-mixed-halfwidth-digit", "description": "半角数字と全角の）が混ざったものは本文", "direction": "toMarkdown", "markaki": "1）あああ", "markdown": "1）あああ" },
+    { "id": "ordered-mixed-fullwidth-digit", "description": "全角数字と半角の)が混ざったものは本文", "direction": "toMarkdown", "markaki": "１)あああ", "markdown": "１)あああ" },
+    { "id": "ordered-markdown-no-space", "description": "Markdownの記号なのにスペースがないものは本文", "direction": "toMarkdown", "markaki": "1)あああ", "markdown": "1)あああ" },
+    { "id": "ordered-nested", "description": "番号付きリストの入れ子は親の本文の位置にそろえる", "direction": "both", "markaki": "１）りんご\n　　１）りす\n　　２）すいか\n２）ごりら\n３）らっぱ", "markdown": "1. りんご\n   1. りす\n   2. すいか\n2. ごりら\n3. らっぱ" },
+    { "id": "ordered-nested-two-digits", "description": "１０）の下の入れ子はMarkdownで4字下げ", "direction": "both", "markaki": "１０）あ\n　　　・い", "markdown": "10. あ\n    - い" },
+    { "id": "task", "description": "未）済）はチェックリスト", "direction": "both", "markaki": "未）牛乳を買う\n済）卵を買う", "markdown": "- [ ] 牛乳を買う\n- [x] 卵を買う" },
+    { "id": "task-with-bullet", "description": "・未）・済）も受け付ける", "direction": "toMarkdown", "markaki": "・未）牛乳を買う\n・済）卵を買う", "markdown": "- [ ] 牛乳を買う\n- [x] 卵を買う" },
+    { "id": "task-markdown-input", "description": "Markdownの「- [ ] 」「- [x] 」も受け付ける", "direction": "toMarkdown", "markaki": "- [ ] 牛乳\n- [x] 卵\n- [X] パン", "markdown": "- [ ] 牛乳\n- [x] 卵\n- [x] パン" },
+    { "id": "task-nested-under-ordered", "description": "番号付きリストの下のチェックリスト", "direction": "both", "markaki": "３）課題一覧確認\n　　未）Ａ社案件キャッチアップ\n　　未）来季プロジェクトメンバー再編", "markdown": "3. 課題一覧確認\n   - [ ] Ａ社案件キャッチアップ\n   - [ ] 来季プロジェクトメンバー再編" },
+    { "id": "list-mixed-types", "description": "種類の違う項目の入れ子", "direction": "both", "markaki": "・持ち物\n　１）財布\n　　　未）小銭", "markdown": "- 持ち物\n  1. 財布\n     - [ ] 小銭" }
+  ]
+}
