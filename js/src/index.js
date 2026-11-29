@@ -8,6 +8,7 @@
  */
 
 import { markakiToMarkdown } from './markaki-to-markdown.js';
+import { markdownToMarkaki } from './markdown-to-markaki.js';
 
 export const VERSION = '0.0.1';
 
@@ -40,5 +41,5 @@ export function toMarkdown(markakiText, options = {}) {
  * @returns {string}
  */
 export function toMarkaki(markdownText, options = {}) {
-  throw new Error('toMarkaki は未実装です');
+  return markdownToMarkaki(markdownText, options);
 }

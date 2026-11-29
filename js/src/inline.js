@@ -1,6 +1,6 @@
 // 行の中の記法（太字・斜体・脚注の参照）と、Markdown向けのエスケープ。
 
-import { fullwidthDigitsToAscii, isPunctuation, isWhitespace } from './chars.js';
+import { asciiDigitsToFullwidth, fullwidthDigitsToAscii, isPunctuation, isWhitespace } from './chars.js';
 
 // ---------------------------------------------------------------------------
 // 退避（変換してはいけない部分を一時的に記号に置き換える）
@@ -223,4 +223,37 @@ export function escapeMarkdownIndentedCode(text) {
  */
 export function escapeMarkdownHeadingEnd(text) {
   return text.replace(/(^| )(#+)$/, '$1\\$2');
+}
+
+// ---------------------------------------------------------------------------
+// Markdown → Markaki
+// ---------------------------------------------------------------------------
+
+/**
+ * Markdownの1行（ブロックの記号を除いた中身）を、Markakiのインラインに変換する。
+ * @param {string} text
+ */
+export function convertInlineToMarkaki(text) {
+  const tokens = new ProtectedTokens();
+  let result = tokens.protect(text, [CODE_SPAN_PATTERN, LINK_PATTERN, BARE_URL_PATTERN]);
+
+  // HTMLタグの強調
+  result = result.replace(/<strong>(.*?)<\/strong>/g, '【$1】');
+  result = result.replace(/<em>(.*?)<\/em>/g, '『$1』');
+
+  // 太字（**文** と __文__）
+  result = result.replace(/(?<!\\)\*\*(?=\S)(.+?)(?<=[^\s\\])\*\*/g, '【$1】');
+  result = result.replace(/(?<![\\A-Za-z0-9])__(?=\S)(.+?)(?<=[^\s\\])__(?![A-Za-z0-9])/g, '【$1】');
+
+  // 斜体（*文* と _文_）
+  result = result.replace(/(?<![\\*])\*(?=[^\s*])(.+?)(?<=[^\s\\*])\*(?!\*)/g, '『$1』');
+  result = result.replace(/(?<![\\A-Za-z0-9_])_(?=[^\s_])(.+?)(?<=[^\s\\_])_(?![A-Za-z0-9_])/g, '『$1』');
+
+  // 脚注の参照 [^1] → （※１）。数字でない名前はMarkdownの書き方のまま残す
+  result = result.replace(/\[\^(\d+)\]/g, (_, digits) => `（※${asciiDigitsToFullwidth(digits)}）`);
+
+  // エスケープ（\* など）を外す
+  result = result.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+
+  return tokens.restore(result);
 }
