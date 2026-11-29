@@ -11,9 +11,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # package.json の engines（>=22）で宣言している最小のバージョンと、最新のバージョンで確かめる
+    strategy:
+      matrix:
+        node-version: [22, 26]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 26
+          node-version: ${{ matrix.node-version }}
       - run: npm test
