@@ -244,22 +244,79 @@ export function escapeMarkdownHeadingEnd(text) {
 // ---------------------------------------------------------------------------
 
 /**
- * 文字のまま書かれた【文】『文』の括弧を、それぞれコードで囲む（例：【注意】→ `【`注意`】`）。
+ * 文字のまま残すために、コードで囲む記号を集める。
+ *
+ * 記号を1つずつ別々のコードにすると、隣り合ったときに「`】``【`」のように
+ * 閉じと開きの ` がつながって `` になり、コードが崩れる。
+ * そのため記号はいったん目印に置き換えておき、最後に隣り合う記号を1つのコードにまとめる
+ * （例：【重要】【至急】→ `【`重要`】【`至急`】`）。
+ */
+class LiteralSymbols {
+  /** @param {ProtectedTokens} tokens */
+  constructor(tokens) {
+    this.tokens = tokens;
+    /**
+     * 記号の目印と、その記号。
+     * @type {Map<string, string>}
+     */
+    this.symbolByMarker = new Map();
+  }
+
+  /** 記号を1つ退避して、その目印を返す。 */
+  store(symbol) {
+    const marker = this.tokens.store(symbol);
+    this.symbolByMarker.set(marker, symbol);
+    return marker;
+  }
+
+  /**
+   * 記号の目印をコードにする。隣り合う記号の目印は、1つのコードにまとめる。
+   * @param {string} text
+   */
+  wrapInCode(text) {
+    const markerRunPattern = new RegExp(`(?:${PLACEHOLDER_PATTERN.source})+`, 'g');
+    return text.replace(markerRunPattern, (run) => {
+      const markers = run.match(PLACEHOLDER_PATTERN);
+      let output = '';
+      let adjacentSymbols = '';
+      for (const marker of markers) {
+        const symbol = this.symbolByMarker.get(marker);
+        if (symbol !== undefined) {
+          adjacentSymbols += symbol;
+          continue;
+        }
+        // 記号ではない目印（インラインコードなど）は、そのまま残す
+        if (adjacentSymbols !== '') {
+          output += this.tokens.store('`' + adjacentSymbols + '`');
+          adjacentSymbols = '';
+        }
+        output += marker;
+      }
+      if (adjacentSymbols !== '') {
+        output += this.tokens.store('`' + adjacentSymbols + '`');
+      }
+      return output;
+    });
+  }
+}
+
+/**
+ * 文字のまま書かれた【文】『文』の括弧を、コードで囲むために退避する（例：【注意】→ `【`注意`】`）。
  * Markakiで強調になるのは中身のある括弧の組だけなので、中身のない【】や閉じていない【はそのまま残す。
- * 入れ子（【【文】】）は内側の組から順に囲む。
+ * 入れ子（【【文】】）は内側の組から順に退避する。
  * @param {string} text
- * @param {ProtectedTokens} tokens
+ * @param {LiteralSymbols} literalSymbols
  * @param {string} open  開き括弧
  * @param {string} close 閉じ括弧
  */
-function protectLiteralBracketPairs(text, tokens, open, close) {
+function protectLiteralBracketPairs(text, literalSymbols, open, close) {
   const pairPattern = new RegExp(`${open}([^${open}${close}]+)${close}`);
   let result = text;
   let match = pairPattern.exec(result);
   while (match !== null) {
     const before = result.slice(0, match.index);
     const after = result.slice(match.index + match[0].length);
-    result = before + tokens.store('`' + open + '`') + match[1] + tokens.store('`' + close + '`') + after;
+    result = before + literalSymbols.store(open) + match[1] + literalSymbols.store(close) + after;
     match = pairPattern.exec(result);
   }
   return result;
@@ -275,9 +332,10 @@ export function convertInlineToMarkaki(text) {
 
   // 文字のまま書かれたMarkakiの記号は、Markakiでは記法になってしまう。
   // Markakiにはエスケープがないため、コードで囲んで文字のまま残す（spec 変換方針2）
-  result = protectLiteralBracketPairs(result, tokens, '【', '】');
-  result = protectLiteralBracketPairs(result, tokens, '『', '』');
-  result = result.replace(/（※[０-９]+）/g, (reference) => tokens.store('`' + reference + '`'));
+  const literalSymbols = new LiteralSymbols(tokens);
+  result = protectLiteralBracketPairs(result, literalSymbols, '【', '】');
+  result = protectLiteralBracketPairs(result, literalSymbols, '『', '』');
+  result = result.replace(/（※[０-９]+）/g, (reference) => literalSymbols.store(reference));
 
   // HTMLタグの強調。エスケープされたタグ（\<strong>）は文字なので変換しない
   result = result.replace(/(?<!\\)<strong>(.*?)(?<!\\)<\/strong>/g, '【$1】');
@@ -300,6 +358,9 @@ export function convertInlineToMarkaki(text) {
 
   // エスケープ（\* など）を外す
   result = result.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+
+  // 退避した記号をコードにする（隣り合う記号は1つのコードにまとめる）
+  result = literalSymbols.wrapInCode(result);
 
   return tokens.restore(result);
 }
