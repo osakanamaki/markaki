@@ -147,22 +147,11 @@ main {
   gap: 8px;
 }
 
-.direction {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.direction-button {
-  border: none;
-  border-radius: 0;
-  padding: 6px 14px;
-}
-
-.direction-button[aria-checked="true"] {
-  background: var(--accent);
-  color: var(--accent-text);
+.hint {
+  margin: 0;
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .actions {
@@ -194,6 +183,12 @@ main {
   font-size: 0.9rem;
 }
 
+.pane-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .count {
   font-weight: normal;
   color: var(--muted);
@@ -218,8 +213,13 @@ textarea {
   overflow: auto;
 }
 
-textarea[readonly] {
-  background: color-mix(in srgb, var(--surface) 85%, var(--bg));
+/* 編集中の欄を見分けやすくする */
+.pane:focus-within textarea {
+  border-color: var(--accent);
+}
+
+.pane:focus-within .pane-header label {
+  color: var(--accent);
 }
 
 .messages {
@@ -273,14 +273,5 @@ textarea[readonly] {
 
   textarea {
     min-height: 260px;
-  }
-
-  .direction {
-    width: 100%;
-  }
-
-  .direction-button {
-    flex: 1;
-    padding: 6px 8px;
   }
 }

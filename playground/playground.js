@@ -36,31 +36,40 @@ const SAMPLE_MARKAKI = [
   '※１）レジで提示すると５％引き。',
 ].join('\n');
 
-const DIRECTIONS = {
-  toMarkdown: { inputLabel: 'Markaki', outputLabel: 'Markdown', convert: toMarkdown },
-  toMarkaki: { inputLabel: 'Markdown', outputLabel: 'Markaki', convert: toMarkaki },
+// 左右の欄。編集した側を「元」とし、反対側へ変換結果を書き込む。
+const SIDES = {
+  markaki: {
+    label: 'Markaki',
+    textarea: document.getElementById('markaki-text'),
+    count: document.getElementById('markaki-count'),
+    copyButton: document.getElementById('markaki-copy-button'),
+    opposite: 'markdown',
+    // この欄の内容を反対側（Markdown）へ変換する
+    convertToOpposite: toMarkdown,
+  },
+  markdown: {
+    label: 'Markdown',
+    textarea: document.getElementById('markdown-text'),
+    count: document.getElementById('markdown-count'),
+    copyButton: document.getElementById('markdown-copy-button'),
+    opposite: 'markaki',
+    // この欄の内容を反対側（Markaki）へ変換する
+    convertToOpposite: toMarkaki,
+  },
 };
 
 const STORAGE_KEY = 'markaki-playground';
 
 const elements = {
-  input: document.getElementById('input'),
-  output: document.getElementById('output'),
-  inputLabel: document.getElementById('input-label'),
-  outputLabel: document.getElementById('output-label'),
-  inputCount: document.getElementById('input-count'),
-  toMarkdownButton: document.getElementById('direction-to-markdown'),
-  toMarkakiButton: document.getElementById('direction-to-markaki'),
-  swapButton: document.getElementById('swap-button'),
   sampleButton: document.getElementById('sample-button'),
   clearButton: document.getElementById('clear-button'),
-  copyButton: document.getElementById('copy-button'),
   warnings: document.getElementById('warnings'),
   status: document.getElementById('status'),
   version: document.getElementById('version'),
 };
 
-let direction = 'toMarkdown';
+// 最後に編集された欄。保存と、再読み込み時の復元に使う。
+let sourceSide = 'markaki';
 
 // ---------------------------------------------------------------------------
 // 保存（閲覧している人のブラウザの中だけ。使えなくても動くようにする）
@@ -69,8 +78,18 @@ let direction = 'toMarkdown';
 function loadSavedState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-    if (saved && typeof saved.text === 'string' && saved.direction in DIRECTIONS) {
-      return saved;
+    if (!saved || typeof saved.text !== 'string') {
+      return null;
+    }
+    if (saved.source in SIDES) {
+      return { source: saved.source, text: saved.text };
+    }
+    // 以前の形式（変換の向きを保存していた）からの読み替え
+    if (saved.direction === 'toMarkdown') {
+      return { source: 'markaki', text: saved.text };
+    }
+    if (saved.direction === 'toMarkaki') {
+      return { source: 'markdown', text: saved.text };
     }
   } catch {
     // 保存領域が使えない環境では、保存せずに動かす
@@ -80,7 +99,8 @@ function loadSavedState() {
 
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ direction, text: elements.input.value }));
+    const text = SIDES[sourceSide].textarea.value;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ source: sourceSide, text }));
   } catch {
     // 保存できなくても変換には影響しない
   }
@@ -103,71 +123,64 @@ function showStatus(message) {
   elements.status.textContent = message;
 }
 
-function updateDirectionButtons() {
-  const isToMarkdown = direction === 'toMarkdown';
-  elements.toMarkdownButton.setAttribute('aria-checked', String(isToMarkdown));
-  elements.toMarkakiButton.setAttribute('aria-checked', String(!isToMarkdown));
-  elements.inputLabel.textContent = DIRECTIONS[direction].inputLabel;
-  elements.outputLabel.textContent = DIRECTIONS[direction].outputLabel;
+function updateCount(sideName) {
+  const side = SIDES[sideName];
+  const text = side.textarea.value;
+  const lineCount = text === '' ? 0 : text.split('\n').length;
+  side.count.textContent = `${lineCount}行`;
 }
 
-function convert() {
-  const text = elements.input.value;
+// 指定した欄の内容を変換し、反対側の欄を書き換える。
+function convertFrom(sideName) {
+  sourceSide = sideName;
+  const source = SIDES[sideName];
+  const target = SIDES[source.opposite];
   const warnings = [];
   try {
-    elements.output.value = DIRECTIONS[direction].convert(text, {
+    target.textarea.value = source.convertToOpposite(source.textarea.value, {
       onWarning: (warning) => warnings.push(warning),
     });
     showStatus('');
   } catch (error) {
-    elements.output.value = '';
+    target.textarea.value = '';
     showStatus(`変換に失敗しました：${error.message}`);
   }
-  showWarnings(warnings);
-  const lineCount = text === '' ? 0 : text.split('\n').length;
-  elements.inputCount.textContent = `${lineCount}行`;
+  showWarnings(warnings.map((warning) => ({ ...warning, message: `${source.label}：${warning.message}` })));
+  updateCount('markaki');
+  updateCount('markdown');
   saveState();
-}
-
-function setDirection(nextDirection) {
-  direction = nextDirection;
-  updateDirectionButtons();
-  convert();
 }
 
 // ---------------------------------------------------------------------------
 // 操作
 // ---------------------------------------------------------------------------
 
-elements.input.addEventListener('input', convert);
+for (const sideName of Object.keys(SIDES)) {
+  const side = SIDES[sideName];
 
-elements.toMarkdownButton.addEventListener('click', () => setDirection('toMarkdown'));
-elements.toMarkakiButton.addEventListener('click', () => setDirection('toMarkaki'));
+  // 編集している欄（入力があった欄）を元にして、反対側を更新する
+  side.textarea.addEventListener('input', () => convertFrom(sideName));
 
-elements.swapButton.addEventListener('click', () => {
-  elements.input.value = elements.output.value;
-  setDirection(direction === 'toMarkdown' ? 'toMarkaki' : 'toMarkdown');
-});
+  side.copyButton.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(side.textarea.value);
+      showStatus(`${side.label}をコピーしました。`);
+    } catch {
+      side.textarea.select();
+      showStatus('コピーできませんでした。選択した範囲を手動でコピーしてください。');
+    }
+  });
+}
 
 elements.sampleButton.addEventListener('click', () => {
-  elements.input.value = direction === 'toMarkdown' ? SAMPLE_MARKAKI : toMarkdown(SAMPLE_MARKAKI);
-  convert();
+  SIDES.markaki.textarea.value = SAMPLE_MARKAKI;
+  convertFrom('markaki');
 });
 
 elements.clearButton.addEventListener('click', () => {
-  elements.input.value = '';
-  convert();
-  elements.input.focus();
-});
-
-elements.copyButton.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(elements.output.value);
-    showStatus('変換結果をコピーしました。');
-  } catch {
-    elements.output.select();
-    showStatus('コピーできませんでした。選択した範囲を手動でコピーしてください。');
-  }
+  SIDES.markaki.textarea.value = '';
+  convertFrom('markaki');
+  SIDES.markaki.textarea.focus();
 });
 
 // ---------------------------------------------------------------------------
@@ -177,10 +190,9 @@ elements.copyButton.addEventListener('click', async () => {
 elements.version.textContent = `v${VERSION}`;
 const saved = loadSavedState();
 if (saved) {
-  direction = saved.direction;
-  elements.input.value = saved.text;
+  SIDES[saved.source].textarea.value = saved.text;
+  convertFrom(saved.source);
 } else {
-  elements.input.value = SAMPLE_MARKAKI;
+  SIDES.markaki.textarea.value = SAMPLE_MARKAKI;
+  convertFrom('markaki');
 }
-updateDirectionButtons();
-convert();

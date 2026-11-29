@@ -23,31 +23,33 @@
 
   <main>
     <div class="toolbar" role="toolbar" aria-label="変換の操作">
-      <div class="direction" role="radiogroup" aria-label="変換の向き">
-        <button type="button" class="direction-button" id="direction-to-markdown" role="radio" aria-checked="true">Markaki → Markdown</button>
-        <button type="button" class="direction-button" id="direction-to-markaki" role="radio" aria-checked="false">Markdown → Markaki</button>
-      </div>
+      <p class="hint">左右どちらを編集しても、もう一方に変換結果が表示されます。</p>
       <div class="actions">
-        <button type="button" id="swap-button" title="出力を入力に移して、向きを逆にします">⇄ 入れ替え</button>
         <button type="button" id="sample-button">サンプル</button>
         <button type="button" id="clear-button">クリア</button>
       </div>
     </div>
 
     <div class="panes">
-      <section class="pane">
+      <section class="pane" id="markaki-pane">
         <div class="pane-header">
-          <label for="input" id="input-label">Markaki</label>
-          <span class="count" id="input-count"></span>
+          <label for="markaki-text">Markaki</label>
+          <span class="pane-tools">
+            <span class="count" id="markaki-count"></span>
+            <button type="button" id="markaki-copy-button" class="small">コピー</button>
+          </span>
         </div>
-        <textarea id="input" spellcheck="false" autocomplete="off" placeholder="ここに入力すると、右側に変換結果が表示されます"></textarea>
+        <textarea id="markaki-text" spellcheck="false" autocomplete="off" placeholder="ここにMarkakiを入力すると、右側にMarkdownが表示されます"></textarea>
       </section>
-      <section class="pane">
+      <section class="pane" id="markdown-pane">
         <div class="pane-header">
-          <label for="output" id="output-label">Markdown</label>
-          <button type="button" id="copy-button" class="small">コピー</button>
+          <label for="markdown-text">Markdown</label>
+          <span class="pane-tools">
+            <span class="count" id="markdown-count"></span>
+            <button type="button" id="markdown-copy-button" class="small">コピー</button>
+          </span>
         </div>
-        <textarea id="output" spellcheck="false" readonly></textarea>
+        <textarea id="markdown-text" spellcheck="false" autocomplete="off" placeholder="ここにMarkdownを入力すると、左側にMarkakiが表示されます"></textarea>
       </section>
     </div>
 
