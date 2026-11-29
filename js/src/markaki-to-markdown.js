@@ -11,6 +11,7 @@ import {
   measureIndentWidth,
   splitLines,
 } from './chars.js';
+import { isFenceClosing, parseFenceOpening } from './fence.js';
 import {
   convertInlineToMarkdown,
   escapeMarkdownHeadingEnd,
@@ -23,7 +24,6 @@ import { ListLevelResolver } from './list-nesting.js';
 // 行の判定に使うパターン
 // ---------------------------------------------------------------------------
 
-const FENCE_OPEN_PATTERN = /^(`{3,})/;
 const BLANK_PATTERN = /^[ 　\t]*$/;
 const TAB_IN_INDENT_PATTERN = /^[ 　]*\t/;
 
@@ -99,6 +99,23 @@ function parseListItem(line) {
 }
 
 /**
+ * 見出しの行なら、階層と中身を返す。
+ * @param {string} line
+ * @returns {{ level: number, content: string } | null}
+ */
+function parseHeading(line) {
+  const markaki = MARKAKI_HEADING_PATTERN.exec(line);
+  if (markaki) {
+    return { level: headingLevelFromMarkaki(markaki[1]), content: markaki[2].replace(/^[ 　]+/, '') };
+  }
+  const markdown = MARKDOWN_HEADING_PATTERN.exec(line);
+  if (markdown) {
+    return { level: markdown[1].length, content: (markdown[2] ?? '').replace(/^[ 　]+/, '') };
+  }
+  return null;
+}
+
+/**
  * 引用の行なら、ネストの深さと中身を返す。
  * 全角の「＞」と、半角の「> 」を受け付ける。
  * @param {string} line
@@ -156,9 +173,84 @@ function headingLevelFromMarkaki(marker) {
   return Math.min(marker.length + 2, 6);
 }
 
+/** 見出しをMarkdownの1行にする。 */
+function renderHeading(heading) {
+  const marker = '#'.repeat(heading.level);
+  if (heading.content === '') {
+    return marker;
+  }
+  return marker + ' ' + escapeMarkdownHeadingEnd(convertInlineToMarkdown(heading.content));
+}
+
 /** 本文の中身をMarkdownに変換する（インライン変換＋行頭のエスケープ）。 */
 function convertBodyText(text) {
   return escapeMarkdownLineStart(convertInlineToMarkdown(text));
+}
+
+/** 行頭から、指定した字下げの文字列を取り除く（合わなければ行頭の空白をすべて取り除く）。 */
+function removeIndent(line, indent) {
+  if (line.startsWith(indent)) {
+    return line.slice(indent.length);
+  }
+  return line.replace(/^[ 　\t]+/, '');
+}
+
+// ---------------------------------------------------------------------------
+// リストの状態
+// ---------------------------------------------------------------------------
+
+/**
+ * リストの階層と、Markdown側の字下げの位置を覚えておく。
+ * 本文のリストと、引用の中のリストで別々に使う。
+ */
+class MarkdownListState {
+  constructor() {
+    this.levelResolver = new ListLevelResolver();
+    /** 各階層の項目の本文が始まる列（半角スペースの数）。添字0が1段目。 @type {number[]} */
+    this.contentColumns = [];
+    /** 直前の項目（続きの行の判定に使う）。リストの外では null。 */
+    this.lastItem = null;
+  }
+
+  reset() {
+    this.levelResolver.reset();
+    this.contentColumns = [];
+    this.lastItem = null;
+  }
+
+  isOpen() {
+    return this.lastItem !== null;
+  }
+
+  /** 字下げの幅が、直前の項目の続きの行にあたるかどうか（項目より2以上深い）。 */
+  isContinuationIndent(indentWidth) {
+    return this.lastItem !== null && indentWidth >= this.lastItem.indentWidth + 2;
+  }
+
+  /** 直前の項目の本文が始まる列。続きの行はここまで字下げする。 */
+  lastContentColumn() {
+    return this.contentColumns[this.lastItem.level - 1];
+  }
+
+  /**
+   * 項目をMarkdownの1行にする。
+   * @param {{ type: string, number?: number, checked?: boolean, content: string, indentWidth: number }} item
+   */
+  renderItem(item) {
+    const level = this.levelResolver.resolve(item.indentWidth);
+    const indentColumn = level === 1 ? 0 : this.contentColumns[level - 2];
+    const marker = item.type === 'ordered' ? `${item.number}.` : '-';
+    this.contentColumns = this.contentColumns.slice(0, level - 1);
+    this.contentColumns.push(indentColumn + marker.length + 1);
+    this.lastItem = { indentWidth: item.indentWidth, level };
+
+    let body = item.content === '' ? '' : convertBodyText(item.content);
+    if (item.type === 'task') {
+      const box = item.checked ? '[x]' : '[ ]';
+      body = body === '' ? box : box + ' ' + body;
+    }
+    return ' '.repeat(indentColumn) + marker + (body === '' ? '' : ' ' + body);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -169,10 +261,10 @@ function convertBodyText(text) {
  * @typedef {object} MarkdownRecord
  * @property {string} kind  'blank' | 'code' | 'table' | 'heading' | 'rule' | 'footnote' | 'quote' | 'list' | 'paragraph'
  * @property {string} text  出力する行（行末の改行スペースは含まない）
- * @property {number} [depth]          引用の深さ
- * @property {boolean} [isEmptyQuote]  中身のない引用の行
- * @property {boolean} [isAlert]       警告メッセージの1行目（＞[!NOTE]）
+ * @property {number} [depth]           引用の深さ
+ * @property {string} [quoteBlock]      引用の中身の種類 'empty' | 'alert' | 'heading' | 'list' | 'text'
  * @property {boolean} [isContinuation] リスト項目の続きの行
+ * @property {boolean} [isCode]         リスト項目の中のコードブロックの行
  */
 
 /**
@@ -186,32 +278,42 @@ export function markakiToMarkdown(source, options = {}) {
 
   /** @type {MarkdownRecord[]} */
   const records = [];
+  const list = new MarkdownListState();
+  const quoteList = new MarkdownListState();
+  let quoteListDepth = 0;
 
-  // リストの状態
-  const levelResolver = new ListLevelResolver();
-  /** 各階層の項目の本文が始まる列（Markdown側、半角スペースの数）。添字0が1段目。 */
-  let contentColumns = [];
-  /** 直前の項目（続きの行の判定に使う）。リストの外では null。 */
-  let lastListItem = null;
+  /**
+   * 開いているコードブロック。リストの中なら column（Markdownの字下げ）と indent（Markakiの字下げ）、
+   * minimumIndentWidth（項目の中にとどまるのに必要な字下げの幅）を持つ。
+   * @type {{ fence: import('./fence.js').Fence, column: number | null, indent: string, minimumIndentWidth: number } | null}
+   */
+  let openCode = null;
 
-  const endList = () => {
-    levelResolver.reset();
-    contentColumns = [];
-    lastListItem = null;
-  };
-
-  let openFence = null;
   let index = 0;
   while (index < lines.length) {
     const rawLine = lines[index];
     const lineNumber = index + 1;
 
     // コードブロックの中は、そのまま通す
-    if (openFence !== null) {
-      records.push({ kind: 'code', text: rawLine });
-      const closing = new RegExp(`^${openFence}\`*\\s*$`);
-      if (closing.test(rawLine)) {
-        openFence = null;
+    if (openCode !== null) {
+      if (openCode.column === null) {
+        records.push({ kind: 'code', text: rawLine });
+        if (isFenceClosing(rawLine, openCode.fence)) {
+          openCode = null;
+        }
+      } else {
+        // 項目の字下げに届かない行が来たら、項目もコードブロックも終わる。その行は改めて判定する
+        const rawIndent = INDENT_PATTERN.exec(rawLine)[1];
+        if (!BLANK_PATTERN.test(rawLine) && measureIndentWidth(rawIndent) < openCode.minimumIndentWidth) {
+          openCode = null;
+          continue;
+        }
+        const content = removeIndent(rawLine, openCode.indent);
+        const text = content === '' ? '' : ' '.repeat(openCode.column) + content;
+        records.push({ kind: 'list', text, isContinuation: true, isCode: true });
+        if (isFenceClosing(content, openCode.fence)) {
+          openCode = null;
+        }
       }
       index += 1;
       continue;
@@ -219,18 +321,35 @@ export function markakiToMarkdown(source, options = {}) {
 
     // 行末の半角スペース・タブは目に見えないため取り除く
     const line = rawLine.replace(/[ \t]+$/, '');
+    const [, indent, indentedRest] = INDENT_PATTERN.exec(line);
 
-    const fenceMatch = FENCE_OPEN_PATTERN.exec(line);
-    if (fenceMatch) {
-      endList();
-      openFence = fenceMatch[1];
+    if (parseQuote(line) === null) {
+      quoteList.reset();
+    }
+
+    // リストの項目の中のコードブロック（項目より2以上深く字下げした囲み）
+    if (list.isContinuationIndent(measureIndentWidth(indent))) {
+      const fence = parseFenceOpening(indentedRest);
+      if (fence !== null) {
+        const column = list.lastContentColumn();
+        openCode = { fence, column, indent, minimumIndentWidth: list.lastItem.indentWidth + 2 };
+        records.push({ kind: 'list', text: ' '.repeat(column) + indentedRest, isContinuation: true, isCode: true });
+        index += 1;
+        continue;
+      }
+    }
+
+    const fence = parseFenceOpening(line);
+    if (fence !== null) {
+      list.reset();
+      openCode = { fence, column: null, indent: '', minimumIndentWidth: 0 };
       records.push({ kind: 'code', text: rawLine });
       index += 1;
       continue;
     }
 
     if (BLANK_PATTERN.test(line)) {
-      endList();
+      list.reset();
       records.push({ kind: 'blank', text: '' });
       index += 1;
       continue;
@@ -242,7 +361,7 @@ export function markakiToMarkdown(source, options = {}) {
 
     // 表は、そのまま通す
     if (isTableStart(lines, index)) {
-      endList();
+      list.reset();
       while (index < lines.length && lines[index].includes('|') && !BLANK_PATTERN.test(lines[index])) {
         records.push({ kind: 'table', text: lines[index] });
         index += 1;
@@ -251,22 +370,17 @@ export function markakiToMarkdown(source, options = {}) {
     }
 
     // 見出し
-    const markakiHeading = MARKAKI_HEADING_PATTERN.exec(line);
-    const markdownHeading = MARKDOWN_HEADING_PATTERN.exec(line);
-    if (markakiHeading || markdownHeading) {
-      endList();
-      const level = markakiHeading ? headingLevelFromMarkaki(markakiHeading[1]) : markdownHeading[1].length;
-      const content = (markakiHeading ? markakiHeading[2] : markdownHeading[2] ?? '').replace(/^[ 　]+/, '');
-      const heading = '#'.repeat(level);
-      const text = content === '' ? heading : heading + ' ' + escapeMarkdownHeadingEnd(convertInlineToMarkdown(content));
-      records.push({ kind: 'heading', text });
+    const heading = parseHeading(line);
+    if (heading !== null) {
+      list.reset();
+      records.push({ kind: 'heading', text: renderHeading(heading) });
       index += 1;
       continue;
     }
 
     // 区切り線
     if (MARKAKI_RULE_PATTERN.test(line) || MARKDOWN_RULE_PATTERN.test(line)) {
-      endList();
+      list.reset();
       records.push({ kind: 'rule', text: '---' });
       index += 1;
       continue;
@@ -276,7 +390,7 @@ export function markakiToMarkdown(source, options = {}) {
     const markakiFootnote = MARKAKI_FOOTNOTE_PATTERN.exec(line);
     const markdownFootnote = MARKDOWN_FOOTNOTE_PATTERN.exec(line);
     if (markakiFootnote || markdownFootnote) {
-      endList();
+      list.reset();
       const label = markakiFootnote ? fullwidthDigitsToAscii(markakiFootnote[1]) : markdownFootnote[1];
       const content = (markakiFootnote ? markakiFootnote[2] : markdownFootnote[2] ?? '').replace(/^[ 　]+/, '');
       const text = content === '' ? `[^${label}]:` : `[^${label}]: ${convertBodyText(content)}`;
@@ -287,65 +401,71 @@ export function markakiToMarkdown(source, options = {}) {
 
     // 引用
     const quote = parseQuote(line);
-    if (quote) {
-      endList();
-      const isEmptyQuote = quote.content === '';
-      const isAlert = ALERT_PATTERN.test(quote.content);
-      let text;
-      if (isEmptyQuote) {
-        text = quotePrefix(quote.depth);
-      } else if (isAlert) {
-        text = quotePrefix(quote.depth) + ' ' + quote.content;
-      } else {
-        text = quotePrefix(quote.depth) + ' ' + convertBodyText(quote.content);
+    if (quote !== null) {
+      list.reset();
+      if (quote.depth !== quoteListDepth) {
+        quoteList.reset();
+        quoteListDepth = quote.depth;
       }
-      records.push({ kind: 'quote', text, depth: quote.depth, isEmptyQuote, isAlert });
+      records.push(convertQuoteLine(quote, quoteList));
       index += 1;
       continue;
     }
 
     // リストの項目
     const item = parseListItem(line);
-    if (item) {
-      const level = levelResolver.resolve(item.indentWidth);
-      const indentColumn = level === 1 ? 0 : contentColumns[level - 2];
-      let marker;
-      if (item.type === 'ordered') {
-        marker = `${item.number}.`;
-      } else {
-        marker = '-';
-      }
-      contentColumns = contentColumns.slice(0, level - 1);
-      contentColumns.push(indentColumn + marker.length + 1);
-
-      let body = item.content === '' ? '' : convertBodyText(item.content);
-      if (item.type === 'task') {
-        const box = item.checked ? '[x]' : '[ ]';
-        body = body === '' ? box : box + ' ' + body;
-      }
-      const text = ' '.repeat(indentColumn) + marker + (body === '' ? '' : ' ' + body);
-      records.push({ kind: 'list', text, isContinuation: false });
-      lastListItem = { indentWidth: item.indentWidth, level };
+    if (item !== null) {
+      records.push({ kind: 'list', text: list.renderItem(item), isContinuation: false });
       index += 1;
       continue;
     }
 
     // 項目の続きの行（項目より2以上深く字下げされた行）
-    const [, indent, rest] = INDENT_PATTERN.exec(line);
-    if (lastListItem !== null && measureIndentWidth(indent) >= lastListItem.indentWidth + 2) {
-      const column = contentColumns[lastListItem.level - 1];
-      records.push({ kind: 'list', text: ' '.repeat(column) + convertBodyText(rest), isContinuation: true });
+    if (list.isContinuationIndent(measureIndentWidth(indent))) {
+      const text = ' '.repeat(list.lastContentColumn()) + convertBodyText(indentedRest);
+      records.push({ kind: 'list', text, isContinuation: true });
       index += 1;
       continue;
     }
 
     // 段落
-    endList();
+    list.reset();
     records.push({ kind: 'paragraph', text: escapeMarkdownIndentedCode(convertBodyText(line)) });
     index += 1;
   }
 
   return joinLines(layoutRecords(records), endsWithNewline);
+}
+
+/**
+ * 引用の1行を変換する。中身が見出しやリストの項目なら、引用の中の見出し・リストにする。
+ * @param {{ depth: number, content: string }} quote
+ * @param {MarkdownListState} quoteList 同じ深さの引用の中のリストの状態
+ * @returns {MarkdownRecord}
+ */
+function convertQuoteLine(quote, quoteList) {
+  const prefix = quotePrefix(quote.depth);
+  const record = { kind: 'quote', depth: quote.depth };
+
+  if (quote.content === '') {
+    quoteList.reset();
+    return { ...record, text: prefix, quoteBlock: 'empty' };
+  }
+  if (ALERT_PATTERN.test(quote.content)) {
+    quoteList.reset();
+    return { ...record, text: prefix + ' ' + quote.content, quoteBlock: 'alert' };
+  }
+  const heading = parseHeading(quote.content);
+  if (heading !== null) {
+    quoteList.reset();
+    return { ...record, text: prefix + ' ' + renderHeading(heading), quoteBlock: 'heading' };
+  }
+  const item = parseListItem(quote.content);
+  if (item !== null) {
+    return { ...record, text: prefix + ' ' + quoteList.renderItem(item), quoteBlock: 'list' };
+  }
+  quoteList.reset();
+  return { ...record, text: prefix + ' ' + convertBodyText(quote.content), quoteBlock: 'text' };
 }
 
 // ---------------------------------------------------------------------------
@@ -397,22 +517,32 @@ function needsBlankLineBetween(previous, current) {
 }
 
 /**
- * 引用のネストが浅くなるとき、間に中身のない引用の行が必要かどうか。
- * （「> > 文」の直後の「> 文」は、遅延継続で深い方の引用に含まれてしまうため）
+ * 引用の行の間に、中身のない引用の行（>）が必要かどうか。
+ * - ネストが浅くなるとき：「> > 文」の直後の「> 文」は、遅延継続で深い方の引用に含まれてしまう
+ * - 引用の中のリストの直後に文が続くとき：遅延継続で項目に含まれてしまう
+ * - 引用の中の文の直後にリストが続くとき：「1.」以外で始まる番号付きリストは段落を中断できず、文の続きになってしまう
  */
 function needsEmptyQuoteLineBetween(previous, current) {
-  return (
-    previous.kind === 'quote' &&
-    current.kind === 'quote' &&
-    current.depth < previous.depth &&
-    !previous.isEmptyQuote &&
-    !current.isEmptyQuote
-  );
+  if (previous.kind !== 'quote' || current.kind !== 'quote') {
+    return false;
+  }
+  if (previous.quoteBlock === 'empty' || current.quoteBlock === 'empty') {
+    return false;
+  }
+  if (current.depth < previous.depth) {
+    return true;
+  }
+  if (current.depth !== previous.depth) {
+    return false;
+  }
+  const listThenText = previous.quoteBlock === 'list' && current.quoteBlock === 'text';
+  const textThenList = previous.quoteBlock === 'text' && current.quoteBlock === 'list';
+  return listThenText || textThenList;
 }
 
 /**
  * 行末に改行（半角スペース2つ）を付けるかどうか。
- * 次の行が同じ段落・同じ深さの引用・同じ項目の続きのときだけ付ける。
+ * 次の行が同じ段落・同じ深さの引用の文・同じ項目の続きのときだけ付ける。
  */
 function needsHardLineBreak(current, next) {
   if (next === undefined || next.kind === 'blank') {
@@ -422,12 +552,10 @@ function needsHardLineBreak(current, next) {
     return true;
   }
   if (current.kind === 'quote' && next.kind === 'quote') {
-    return (
-      current.depth === next.depth && !current.isEmptyQuote && !next.isEmptyQuote && !current.isAlert
-    );
+    return current.depth === next.depth && current.quoteBlock === 'text' && next.quoteBlock === 'text';
   }
   if (current.kind === 'list' && next.kind === 'list') {
-    return next.isContinuation === true;
+    return next.isContinuation === true && !current.isCode && !next.isCode;
   }
   return false;
 }

@@ -81,6 +81,8 @@ function escapeMarkdownInline(text) {
   let result = text;
   // 記号の前の「\」は、Markdownではエスケープになってしまう
   result = result.replace(/\\(?=[!-/:-@[-`{-~])/g, '\\\\');
+  // 行末の「\」は、Markdownでは改行の記号になってしまう
+  result = result.replace(/\\$/, '\\\\');
   // 本文中の「*」「_」（斜体として受け付けない記号）
   result = result.replace(/\*/g, '\\*');
   result = result.replace(/_/g, '\\_');
@@ -200,6 +202,8 @@ export function escapeMarkdownLineStart(text) {
     { pattern: /^~{3,}/, replace: (r) => '\\' + r },
     // チェックボックス
     { pattern: /^\[[ xX]\]( |$)/, replace: (r) => '\\' + r },
+    // リンク参照の定義（[foo]: url）。定義になると表示から消える
+    { pattern: /^\[[^\]]*\]:/, replace: (r) => '\\' + r },
   ];
   for (const rule of rules) {
     if (rule.pattern.test(rest)) {
@@ -278,6 +282,10 @@ export function convertInlineToMarkaki(text) {
   // HTMLタグの強調。エスケープされたタグ（\<strong>）は文字なので変換しない
   result = result.replace(/(?<!\\)<strong>(.*?)(?<!\\)<\/strong>/g, '【$1】');
   result = result.replace(/(?<!\\)<em>(.*?)(?<!\\)<\/em>/g, '『$1』');
+
+  // 太字の斜体（***文*** と ___文___）。先に変換しないと【『文】』のように括弧が交差する
+  result = result.replace(/(?<!\\)\*\*\*(?=\S)(.+?)(?<=[^\s\\])\*\*\*/g, '【『$1』】');
+  result = result.replace(/(?<![\\A-Za-z0-9])___(?=\S)(.+?)(?<=[^\s\\])___(?![A-Za-z0-9])/g, '【『$1』】');
 
   // 太字（**文** と __文__）
   result = result.replace(/(?<!\\)\*\*(?=\S)(.+?)(?<=[^\s\\])\*\*/g, '【$1】');
