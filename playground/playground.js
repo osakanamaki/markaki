@@ -81,7 +81,8 @@ function loadSavedState() {
     if (!saved || typeof saved.text !== 'string') {
       return null;
     }
-    if (saved.source in SIDES) {
+    // 「in」は "toString" などの継承したプロパティでも true になるため、自身のプロパティだけを見る
+    if (typeof saved.source === 'string' && Object.hasOwn(SIDES, saved.source)) {
       return { source: saved.source, text: saved.text };
     }
     // 以前の形式（変換の向きを保存していた）からの読み替え
