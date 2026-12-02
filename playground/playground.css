@@ -275,7 +275,9 @@ textarea {
 .cheatsheet-table {
   width: 100%;
   table-layout: fixed;
-  border-collapse: collapse;
+  /* collapse では border-radius が効かないため、separate にして隙間を0にする */
+  border-collapse: separate;
+  border-spacing: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
