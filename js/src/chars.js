@@ -27,7 +27,14 @@ export function joinLines(lines, endsWithNewline) {
   return endsWithNewline ? text + '\n' : text;
 }
 
-/** 全角数字を半角数字にする（例：「１２」→「12」）。 */
+/**
+ * Markakiの番号・脚注の数字にあたる正規表現（spec「Markdownの記法を入力として受け付ける」）。
+ * 全角の記号の中の数字は、全角でも半角でも受け付ける。
+ * ただし1つの番号の中で全角と半角が混ざったもの（「1０」）は受け付けない。
+ */
+export const MARKAKI_NUMBER_SOURCE = '(?:[０-９]+|[0-9]+)';
+
+/** 全角数字を半角数字にする（例：「１２」→「12」）。半角数字はそのまま残す。 */
 export function fullwidthDigitsToAscii(text) {
   return text.replace(/[０-９]/g, (ch) => String(ch.charCodeAt(0) - 0xff10));
 }

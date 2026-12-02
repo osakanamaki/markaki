@@ -5,6 +5,7 @@
 
 import {
   CIRCLED_NUMBER_CLASS,
+  MARKAKI_NUMBER_SOURCE,
   circledNumberToInteger,
   fullwidthDigitsToAscii,
   joinLines,
@@ -34,7 +35,7 @@ const MARKDOWN_HEADING_PATTERN = /^(#{1,6})(?: +(.*))?$/;
 const MARKAKI_RULE_PATTERN = /^＝{3,}　*$/;
 const MARKDOWN_RULE_PATTERN = /^(?:-{3,}|\*{3,})$/;
 
-const MARKAKI_FOOTNOTE_PATTERN = /^※([０-９]+)）(.*)$/;
+const MARKAKI_FOOTNOTE_PATTERN = new RegExp(`^※(${MARKAKI_NUMBER_SOURCE})）(.*)$`);
 const MARKDOWN_FOOTNOTE_PATTERN = /^\[\^([^\]\s]+)\]:(?: (.*))?$/;
 
 /** 脚注の続きの行とみなす、行頭の字下げの最小の幅（全角スペース1つ）。 */
@@ -60,9 +61,9 @@ const LIST_MARKER_RULES = [
   },
   // 箇条書き（Markaki）：・
   { pattern: /^・(.*)$/, toItem: (m) => ({ type: 'bullet', content: m[1] }) },
-  // 番号付きリスト（Markaki）：１）
+  // 番号付きリスト（Markaki）：１）。数字は半角でもよい（1））
   {
-    pattern: /^([０-９]+)）(.*)$/,
+    pattern: new RegExp(`^(${MARKAKI_NUMBER_SOURCE})）(.*)$`),
     toItem: (m) => ({ type: 'ordered', number: Number(fullwidthDigitsToAscii(m[1])), content: m[2] }),
   },
   // 番号付きリスト（Markaki）：①
