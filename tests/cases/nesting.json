@@ -8,6 +8,10 @@
     { "id": "nesting-one-halfwidth-space", "description": "うっかり入った半角スペース1つでは入れ子にならない", "direction": "toMarkdown", "markaki": "・あ\n ・い", "markdown": "- あ\n- い" },
     { "id": "nesting-back-to-ancestor", "description": "浅くなったら同じ深さの祖先の階層に戻る", "direction": "both", "markaki": "・あ\n　・い\n　　・う\n　・え\n・お", "markdown": "- あ\n  - い\n    - う\n  - え\n- お" },
     { "id": "nesting-snap-to-nearer", "description": "祖先の間に挟まる深さは近い方の階層に吸着する", "direction": "toMarkdown", "markaki": "・あ\n　　　　・い\n　　　・う", "markdown": "- あ\n  - い\n  - う" },
-    { "id": "nesting-tab-warning", "description": "タブの字下げは警告を出す（幅は2として扱う）", "direction": "toMarkdown", "markaki": "・あ\n\t・い", "markdown": "- あ\n  - い", "warnings": [{ "code": "tab-indent", "line": 2 }] }
+    { "id": "nesting-tab-warning", "description": "タブの字下げは警告を出す（幅は2として扱う）", "direction": "toMarkdown", "markaki": "・あ\n\t・い", "markdown": "- あ\n  - い", "warnings": [{ "code": "tab-indent", "line": 2 }] },
+    { "id": "nesting-markdown-tab-indent", "description": "Markdownのタブで字下げした項目は、幅4として入れ子にする", "direction": "toMarkaki", "markaki": "・a\n　・b", "markdown": "- a\n\t- b" },
+    { "id": "nesting-markdown-tab-indent-deep", "description": "タブ2つの字下げは2段の入れ子", "direction": "toMarkaki", "markaki": "・a\n　・b\n　　・c", "markdown": "- a\n\t- b\n\t\t- c" },
+    { "id": "nesting-markdown-tab-indent-ordered", "description": "番号付きリストの下のタブの字下げも入れ子", "direction": "toMarkaki", "markaki": "１）a\n　　１）b", "markdown": "1. a\n\t1. b" },
+    { "id": "nesting-markdown-tab-indent-outside-list", "description": "リストの外でタブで字下げした「- 」の行は字下げのコードブロック", "direction": "toMarkaki", "markaki": "```\n- a\n```", "markdown": "\t- a" }
   ]
 }

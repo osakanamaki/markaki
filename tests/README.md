@@ -7,7 +7,7 @@ Markakiの変換器（JS版、今後のPython版など）が共通で使うテ�
 ## ファイル
 
 - `cases/*.json`：要素ごとのテストケース。ファイル名の順に実行します。
-- `case.schema.json`：ケースファイルのJSON Schema。
+- `case.schema.json`：ケースファイルのJSON Schema。JS版では `js/test/case-schema.test.js` で、各ケースファイルがこれに合うかを確かめます。
 
 ## 形式
 
@@ -34,6 +34,7 @@ Markakiの変換器（JS版、今後のPython版など）が共通で使うテ�
 | `markaki` | ○ | Markakiの文字列 |
 | `markdown` | ○ | Markdownの文字列 |
 | `warnings` |  | Markaki → Markdown の変換で出るべき警告。`{ "code": "tab-indent", "line": 2 }` の配列。省略時は「警告なし」 |
+| `toMarkakiWarnings` |  | Markdown → Markaki の変換で出るべき警告。形式は `warnings` と同じ。省略時は「警告なし」 |
 
 ### direction
 
@@ -51,4 +52,6 @@ Markakiの変換器（JS版、今後のPython版など）が共通で使うテ�
 
 | コード | 内容 |
 | --- | --- |
-| `tab-indent` | 行頭の字下げにタブが使われている（幅は全角スペース1つ＝2として扱う） |
+| `tab-indent` | Markaki → Markdown：行頭の字下げにタブが使われている（幅は全角スペース1つ＝2として扱う） |
+| `setext-heading` | Markdown → Markaki：Setext見出しの下線（段落の直後の `===` `---`）がある。見出しにはせず、本文か区切り線にする |
+| `html-tag` | Markdown → Markaki：`<strong>` `<em>` 以外のHTMLタグがある。文字のまま残す |
