@@ -579,6 +579,14 @@ export function markdownToMarkaki(source, options = {}) {
       continue;
     }
 
+    // 脚注の続きの行（字下げした行と、Markdownの遅延継続の行）。全角スペース1つで字下げする
+    if (previous !== undefined && previous.kind === 'footnote') {
+      const content = convertBodyLine(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
+      records.push({ kind: 'footnote', text: FULLWIDTH_SPACE + content });
+      index += 1;
+      continue;
+    }
+
     // 項目の続きの行（字下げした行と、Markdownの遅延継続の行）
     // ただしコードブロックの直後は遅延継続にならず、本文の開始列まで字下げした行だけが続き
     const followsCode = previous !== undefined && previous.isCode === true;
