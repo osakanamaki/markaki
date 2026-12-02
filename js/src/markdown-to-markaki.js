@@ -682,7 +682,7 @@ function convertQuoteLine(quote, quoteList, isContinued) {
   }
   quoteList.reset();
   // 中身の行頭がMarkakiの記法（＞ ■ ・ など）として読まれる場合は、コードで囲む
-  const content = convertQuoteBodyLine(quote.content, isContinued);
+  const content = convertQuoteBodyLine(restoreLeadingEntity(quote.content), isContinued);
   return { ...record, text: prefix + content, quoteBlock: content === '' ? 'empty' : 'text' };
 }
 

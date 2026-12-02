@@ -479,7 +479,9 @@ function convertQuoteLine(quote, quoteList) {
     return { ...record, text: prefix + ' ' + quoteList.renderItem(item), quoteBlock: 'list' };
   }
   quoteList.reset();
-  return { ...record, text: prefix + ' ' + convertBodyText(quote.content), quoteBlock: 'text' };
+  // 引用の中でも、行頭の半角スペース4つ以上は字下げのコードブロックになるため、段落と同じくエスケープする
+  const text = escapeMarkdownIndentedCode(convertBodyText(quote.content));
+  return { ...record, text: prefix + ' ' + text, quoteBlock: 'text' };
 }
 
 // ---------------------------------------------------------------------------
