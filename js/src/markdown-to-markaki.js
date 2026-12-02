@@ -103,6 +103,19 @@ function parseListItem(line, maxIndent) {
 }
 
 /**
+ * 項目が段落を中断できるかどうか（CommonMarkの規則）。
+ * 段落の直後では、「1」以外の番号で始まる番号付きリストと、中身のない項目は、リストにならず段落の続きになる。
+ * @param {ListItem} listItem
+ */
+function canInterruptParagraph(listItem) {
+  if (listItem.rest === '') {
+    return false;
+  }
+  const isOrdered = /^\d/.test(listItem.marker);
+  return !isOrdered || Number(listItem.marker.slice(0, -1)) === 1;
+}
+
+/**
  * 項目として受け付ける字下げの最大の幅。
  * リストの外では、半角スペース4つ以上の字下げは字下げのコードブロックになる。
  * リストの中では、開いている項目の本文の開始列から数える。
@@ -580,7 +593,9 @@ export function markdownToMarkaki(source, options = {}) {
     // リストの項目。空行の直後は、空行の前の項目の中の入れ子になれる
     const openItem = list.isOpen() ? list.lastItem() : previous !== undefined && previous.kind === 'blank' ? itemBeforeBlank : null;
     const listItem = parseListItem(line, maxListItemIndent(openItem));
-    if (listItem) {
+    // 段落（脚注の内容を含む）の直後では、段落を中断できない項目は段落の続きになる
+    const followsParagraph = previous !== undefined && (previous.kind === 'paragraph' || previous.kind === 'footnote');
+    if (listItem && (!followsParagraph || canInterruptParagraph(listItem))) {
       records.push({ kind: 'list', text: list.renderItem(listItem, isContinuedByNextLine(nextLine, false)) });
       index += 1;
       continue;
