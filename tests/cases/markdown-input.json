@@ -31,7 +31,7 @@
     { "id": "md-ordered-one-interrupts-paragraph", "description": "段落の直後でも「1.」の行はリスト", "direction": "toMarkaki", "markaki": "本文\n１）項目", "markdown": "本文\n1. 項目" },
     { "id": "md-bullet-interrupts-paragraph", "description": "段落の直後の「- 」の行はリスト", "direction": "toMarkaki", "markaki": "本文\n・項目", "markdown": "本文\n- 項目" },
     { "id": "md-ordered-after-blank", "description": "空行の後なら「1」以外の番号でもリスト", "direction": "toMarkaki", "markaki": "本文\n\n２）項目", "markdown": "本文\n\n2. 項目" },
-    { "id": "md-ordered-cannot-interrupt-footnote", "description": "脚注の内容の直後の「1」以外の番号の行は、脚注の続き", "direction": "toMarkaki", "markaki": "※１）a\n　`2.` b", "markdown": "[^1]: a\n2. b" },
+    { "id": "md-ordered-cannot-interrupt-footnote", "description": "脚注の内容の直後の「1」以外の番号の行は、脚注の続き", "direction": "toMarkaki", "markaki": "※１）a\n　2. b", "markdown": "[^1]: a\n2. b" },
     { "id": "md-hard-break-backslash", "description": "行末の「\\」の改行は取り除く", "direction": "toMarkaki", "markaki": "1行目\n2行目", "markdown": "1行目\\\n2行目" },
     { "id": "md-soft-line-break", "description": "Markdownの改行（スペースなし）もMarkakiでは改行のまま", "direction": "toMarkaki", "markaki": "1行目\n2行目", "markdown": "1行目\n2行目" },
     { "id": "md-blank-lines-collapse", "description": "連続した空行は1つにまとめる", "direction": "toMarkaki", "markaki": "あ\n\nい", "markdown": "あ\n\n\n\nい" },

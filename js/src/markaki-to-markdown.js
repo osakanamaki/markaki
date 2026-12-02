@@ -422,6 +422,16 @@ export function markakiToMarkdown(source, options = {}) {
       continue;
     }
 
+    // 脚注の続きの行（脚注の内容の直後の、2以上字下げされた行）。
+    // 字下げした「・」「１）」の行も、リストの項目より先にここで脚注の続きとして読む（記号は文字のまま）
+    const previous = records[records.length - 1];
+    if (previous !== undefined && previous.kind === 'footnote' && measureIndentWidth(indent) >= FOOTNOTE_CONTINUATION_MIN_WIDTH) {
+      const text = FOOTNOTE_CONTINUATION_INDENT + convertBodyText(indentedRest);
+      records.push({ kind: 'footnote', text, isContinuation: true });
+      index += 1;
+      continue;
+    }
+
     // リストの項目
     const item = parseListItem(line);
     if (item !== null) {
@@ -434,15 +444,6 @@ export function markakiToMarkdown(source, options = {}) {
     if (list.isContinuationIndent(measureIndentWidth(indent))) {
       const text = ' '.repeat(list.lastContentColumn()) + convertBodyText(indentedRest);
       records.push({ kind: 'list', text, isContinuation: true });
-      index += 1;
-      continue;
-    }
-
-    // 脚注の続きの行（脚注の内容の直後の、2以上字下げされた行）
-    const previous = records[records.length - 1];
-    if (previous !== undefined && previous.kind === 'footnote' && measureIndentWidth(indent) >= FOOTNOTE_CONTINUATION_MIN_WIDTH) {
-      const text = FOOTNOTE_CONTINUATION_INDENT + convertBodyText(indentedRest);
-      records.push({ kind: 'footnote', text, isContinuation: true });
       index += 1;
       continue;
     }

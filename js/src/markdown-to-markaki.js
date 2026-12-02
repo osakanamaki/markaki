@@ -667,9 +667,10 @@ export function markdownToMarkaki(source, options = {}) {
       continue;
     }
 
-    // 脚注の続きの行（字下げした行と、Markdownの遅延継続の行）。全角スペース1つで字下げする
+    // 脚注の続きの行（字下げした行と、Markdownの遅延継続の行）。全角スペース1つで字下げする。
+    // Markakiでは脚注の直後の字下げした行はすべて脚注の続きになるため、行頭の記号をコードで囲む必要はない
     if (previous !== undefined && previous.kind === 'footnote') {
-      const content = convertBodyLine(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
+      const content = convertBodyText(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
       records.push({ kind: 'footnote', text: FULLWIDTH_SPACE + content });
       index += 1;
       continue;

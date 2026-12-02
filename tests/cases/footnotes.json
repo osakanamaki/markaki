@@ -12,9 +12,13 @@
     { "id": "footnote-not-continuation-shallow", "description": "半角スペース1つの字下げは脚注の続きにしない", "direction": "toMarkdown", "markaki": "※１）a\n b", "markdown": "[^1]: a\n\n b" },
     { "id": "footnote-not-continuation-after-blank", "description": "空行を挟んだ字下げの行は脚注の続きにしない", "direction": "toMarkdown", "markaki": "※１）a\n\n　b", "markdown": "[^1]: a\n\n　b" },
     { "id": "footnote-continuation-empty-content", "description": "中身のない脚注の内容の後の続きの行には、改行の記号を付けない", "direction": "toMarkdown", "markaki": "※１）\n　b", "markdown": "[^1]:\n    b" },
+    { "id": "footnote-continuation-bullet-marker", "description": "脚注の直後の字下げした「・」の行は、リストではなく脚注の続き（記号は文字のまま）", "direction": "both", "markaki": "※１）a\n　・b", "markdown": "[^1]: a  \n    ・b" },
+    { "id": "footnote-continuation-ordered-marker", "description": "脚注の直後の字下げした「１）」の行も脚注の続き", "direction": "both", "markaki": "※１）a\n　１）b", "markdown": "[^1]: a  \n    １）b" },
+    { "id": "footnote-continuation-markdown-bullet-marker", "description": "脚注の直後の字下げした「- 」の行も脚注の続きで、Markdownではエスケープする", "direction": "toMarkdown", "markaki": "※１）a\n　- b", "markdown": "[^1]: a  \n    \\- b" },
+    { "id": "footnote-then-unindented-bullet", "description": "脚注の直後の字下げしない「・」の行はリスト", "direction": "toMarkdown", "markaki": "※１）a\n・b", "markdown": "[^1]: a\n\n- b" },
     { "id": "footnote-continuation-markdown-indented", "description": "Markdownで字下げした脚注の続きの行は、コードブロックにせず脚注の続きにする", "direction": "toMarkaki", "markaki": "※１）first\n　second", "markdown": "[^1]: first\n    second" },
     { "id": "footnote-continuation-markdown-lazy", "description": "Markdownの字下げのない遅延継続の行も脚注の続き", "direction": "toMarkaki", "markaki": "※１）a\n　b", "markdown": "[^1]: a\nb" },
-    { "id": "footnote-continuation-markdown-list-marker", "description": "脚注の続きの行の行頭の「- 」はコードで囲む", "direction": "toMarkaki", "markaki": "※１）a\n　`-` b", "markdown": "[^1]: a\n    - b" },
+    { "id": "footnote-continuation-markdown-list-marker", "description": "脚注の続きの行の行頭の「- 」は、Markakiでも脚注の続きになるためコードで囲まない", "direction": "toMarkaki", "markaki": "※１）a\n　- b", "markdown": "[^1]: a\n    - b" },
     { "id": "footnote-markdown-then-list", "description": "脚注の内容の直後の、字下げしない項目はリスト", "direction": "toMarkaki", "markaki": "※１）a\n・b", "markdown": "[^1]: a\n- b" },
     { "id": "kome-not-footnote", "description": "番号のない※は本文", "direction": "both", "markaki": "※注意事項", "markdown": "※注意事項" }
   ]
