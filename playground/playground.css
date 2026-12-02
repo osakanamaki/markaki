@@ -249,6 +249,82 @@ textarea {
   font-size: 0.85rem;
 }
 
+/* 早見表 */
+.cheatsheet {
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.cheatsheet h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.cheatsheet-lead,
+.cheatsheet-more {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.cheatsheet-more {
+  margin: 12px 0 0;
+}
+
+.cheatsheet-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.cheatsheet-table th,
+.cheatsheet-table td {
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.cheatsheet-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.cheatsheet-table th {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.cheatsheet-table th.cheatsheet-action,
+.cheatsheet-table td.cheatsheet-action {
+  width: 5em;
+  text-align: center;
+}
+
+.cheatsheet-action button {
+  white-space: nowrap;
+}
+
+.cheatsheet-label {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* 長い例（区切り線など）は、表の幅に収まるよう折り返す */
+.cheatsheet-table pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .site-footer {
   padding: 16px 24px 24px;
   color: var(--muted);
@@ -273,5 +349,23 @@ textarea {
 
   textarea {
     min-height: 260px;
+  }
+
+  .cheatsheet-table th,
+  .cheatsheet-table td {
+    padding: 6px;
+  }
+
+  .cheatsheet-table th.cheatsheet-action,
+  .cheatsheet-table td.cheatsheet-action {
+    width: 4.5em;
+  }
+
+  .cheatsheet-action button {
+    padding: 2px 8px;
+  }
+
+  .cheatsheet-table pre {
+    font-size: 13px;
   }
 }

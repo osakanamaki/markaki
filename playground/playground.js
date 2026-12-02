@@ -2,6 +2,7 @@
 // 変換はすべてブラウザの中で行い、入力をどこにも送信しない。
 
 import { VERSION, toMarkaki, toMarkdown } from '../js/src/index.js';
+import { buildCheatsheetRows } from './cheatsheet.js';
 
 const SAMPLE_MARKAKI = [
   '■買い物メモ',
@@ -66,6 +67,7 @@ const elements = {
   warnings: document.getElementById('warnings'),
   status: document.getElementById('status'),
   version: document.getElementById('version'),
+  cheatsheetBody: document.getElementById('cheatsheet-body'),
 };
 
 // 最後に編集された欄。保存と、再読み込み時の復元に使う。
@@ -153,6 +155,68 @@ function convertFrom(sideName) {
 }
 
 // ---------------------------------------------------------------------------
+// 早見表
+// ---------------------------------------------------------------------------
+
+/**
+ * Markakiの入力欄のカーソル位置に例を挿入し、右側の変換結果を更新する。
+ * 入力を消さないよう、置き換えはせずに挿入する（選んでいた範囲も残す）。
+ * 例はブロックの記法なので、行の途中に入れるときは前後に改行を補い、例を独立した行にする。
+ * @param {string} example
+ */
+function insertIntoMarkaki(example) {
+  const textarea = SIDES.markaki.textarea;
+  const text = textarea.value;
+  const position = textarea.selectionEnd;
+  const before = text.slice(0, position);
+  const after = text.slice(position);
+  const prefix = before === '' || before.endsWith('\n') ? '' : '\n';
+  const suffix = after === '' || after.startsWith('\n') ? '' : '\n';
+  textarea.value = before + prefix + example + suffix + after;
+
+  // 挿入した例の直後にカーソルを置く。続けて「試す」を押すと、その後ろに入る
+  const cursor = before.length + prefix.length + example.length;
+  textarea.focus();
+  textarea.setSelectionRange(cursor, cursor);
+  convertFrom('markaki');
+}
+
+function createCodeBlock(text) {
+  const pre = document.createElement('pre');
+  const code = document.createElement('code');
+  code.textContent = text;
+  pre.append(code);
+  return pre;
+}
+
+function renderCheatsheet() {
+  for (const row of buildCheatsheetRows()) {
+    const markakiCell = document.createElement('td');
+    const label = document.createElement('span');
+    label.className = 'cheatsheet-label';
+    label.textContent = row.label;
+    markakiCell.append(label, createCodeBlock(row.markaki));
+
+    const markdownCell = document.createElement('td');
+    markdownCell.append(createCodeBlock(row.markdown));
+
+    const actionCell = document.createElement('td');
+    actionCell.className = 'cheatsheet-action';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'small';
+    button.textContent = '試す';
+    button.setAttribute('aria-label', `${row.label}の例をMarkakiの入力欄に挿入する`);
+    button.addEventListener('click', () => insertIntoMarkaki(row.markaki));
+    actionCell.append(button);
+
+    const tableRow = document.createElement('tr');
+    tableRow.append(markakiCell, markdownCell, actionCell);
+    elements.cheatsheetBody.append(tableRow);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 操作
 // ---------------------------------------------------------------------------
 
@@ -189,6 +253,7 @@ elements.clearButton.addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 
 elements.version.textContent = `v${VERSION}`;
+renderCheatsheet();
 const saved = loadSavedState();
 if (saved) {
   SIDES[saved.source].textarea.value = saved.text;
