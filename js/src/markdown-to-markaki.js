@@ -68,6 +68,47 @@ function measureLeadingSpaces(line) {
   return width;
 }
 
+/** 字下げのコードブロックになる、行頭の空白の幅。 */
+const INDENTED_CODE_WIDTH = 4;
+
+/**
+ * @typedef {object} ListItem
+ * @property {number} indent            記号の前の字下げの幅（タブは4）
+ * @property {string} marker            記号（- * + 1. 1)）
+ * @property {number} spacesAfterMarker 記号の後の半角スペースの数
+ * @property {string} rest              記号と空白の後の中身
+ */
+
+/**
+ * 行がリストの項目なら、その字下げ・記号・中身に分ける。
+ * 字下げが maxIndent より深い行は、項目にしない（字下げのコードブロックや、前の行の続きになる）。
+ * @param {string} line
+ * @param {number} maxIndent 項目として受け付ける字下げの最大の幅
+ * @returns {ListItem | null}
+ */
+function parseListItem(line, maxIndent) {
+  const match = LIST_ITEM_PATTERN.exec(line);
+  if (match === null) {
+    return null;
+  }
+  const indent = measureLeadingSpaces(match[1]);
+  if (indent > maxIndent) {
+    return null;
+  }
+  return { indent, marker: match[2], spacesAfterMarker: match[3].length, rest: match[4] };
+}
+
+/**
+ * 項目として受け付ける字下げの最大の幅。
+ * リストの外では、半角スペース4つ以上の字下げは字下げのコードブロックになる。
+ * リストの中では、開いている項目の本文の開始列から数える。
+ * @param {{ markdownContentColumn: number } | null} openItem 開いているリストの最後の項目
+ */
+function maxListItemIndent(openItem) {
+  const base = openItem === null ? 0 : openItem.markdownContentColumn;
+  return base + INDENTED_CODE_WIDTH - 1;
+}
+
 /**
  * 行頭から、指定した幅の分だけ空白を取り除く（タブは幅4）。
  * 途中で切れるタブは、残りの幅の半角スペースにする。
@@ -151,7 +192,7 @@ function isContinuedByNextLine(nextLine, isQuote) {
     HEADING_PATTERN.test(nextLine) ||
     RULE_PATTERN.test(nextLine) ||
     parseFenceOpening(nextLine) !== null ||
-    LIST_ITEM_PATTERN.test(nextLine) ||
+    parseListItem(nextLine, Infinity) !== null ||
     FOOTNOTE_PATTERN.test(nextLine)
   );
 }
@@ -237,16 +278,19 @@ class MarkakiListState {
     return this.stack[this.stack.length - 1];
   }
 
+  /** 開いている最後の項目。リストが開いていなければ null。 */
+  openItemOrNull() {
+    return this.isOpen() ? this.lastItem() : null;
+  }
+
   /**
    * 項目をMarkakiの1行にする。
-   * @param {RegExpExecArray} listItem LIST_ITEM_PATTERN の結果
+   * @param {ListItem} listItem parseListItem の結果
    * @param {boolean} isContinued 次の行が項目の続きかどうか
    */
   renderItem(listItem, isContinued) {
-    const indent = listItem[1].length;
-    const marker = listItem[2];
-    let spacesAfterMarker = listItem[3].length;
-    const rest = listItem[4];
+    const { indent, marker, rest } = listItem;
+    let spacesAfterMarker = listItem.spacesAfterMarker;
     // 記号の後の空白が5つ以上（字下げのコード）や、中身がないときは、本文は記号の1つ後から
     if (spacesAfterMarker >= 5 || rest === '') {
       spacesAfterMarker = 1;
@@ -525,8 +569,9 @@ export function markdownToMarkaki(source, options = {}) {
       continue;
     }
 
-    // リストの項目
-    const listItem = LIST_ITEM_PATTERN.exec(line);
+    // リストの項目。空行の直後は、空行の前の項目の中の入れ子になれる
+    const openItem = list.isOpen() ? list.lastItem() : previous !== undefined && previous.kind === 'blank' ? itemBeforeBlank : null;
+    const listItem = parseListItem(line, maxListItemIndent(openItem));
     if (listItem) {
       records.push({ kind: 'list', text: list.renderItem(listItem, isContinuedByNextLine(nextLine, false)) });
       index += 1;
@@ -622,7 +667,7 @@ function convertQuoteLine(quote, quoteList, isContinued) {
     quoteList.reset();
     return { ...record, text: prefix + renderHeading(heading), quoteBlock: 'heading' };
   }
-  const listItem = LIST_ITEM_PATTERN.exec(quote.content);
+  const listItem = parseListItem(quote.content, maxListItemIndent(quoteList.openItemOrNull()));
   if (listItem) {
     return { ...record, text: prefix + quoteList.renderItem(listItem, isContinued), quoteBlock: 'list' };
   }
