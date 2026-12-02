@@ -4,6 +4,8 @@
     { "id": "footnote", "description": "（※１）は参照、※１）は内容", "direction": "both", "markaki": "ポイントカードを忘れずに（※１）。\n\n※１）レジで提示すると５％引き。", "markdown": "ポイントカードを忘れずに[^1]。\n\n[^1]: レジで提示すると５％引き。" },
     { "id": "footnote-many", "description": "複数の脚注", "direction": "both", "markaki": "あ（※１）い（※１２）\n\n※１）一つ目\n※１２）十二番目", "markdown": "あ[^1]い[^12]\n\n[^1]: 一つ目\n[^12]: 十二番目" },
     { "id": "footnote-markdown-input", "description": "Markdownの[^1]と[^1]: も受け付ける", "direction": "toMarkdown", "markaki": "本文[^1]\n\n[^1]: 内容", "markdown": "本文[^1]\n\n[^1]: 内容" },
+    { "id": "footnote-halfwidth-digit", "description": "（※）と※）の中の数字は半角でもよい", "direction": "toMarkdown", "markaki": "本文（※1）、（※12）\n\n※1）一つ目\n※12）十二番目", "markdown": "本文[^1]、[^12]\n\n[^1]: 一つ目\n[^12]: 十二番目" },
+    { "id": "footnote-mixed-digits", "description": "1つの番号の中で全角と半角の数字が混ざったものは本文", "direction": "toMarkdown", "markaki": "本文（※1０）\n\n※1０）注", "markdown": "本文（※1０）\n\n※1０）注" },
     { "id": "footnote-named-markdown", "description": "数字でない脚注の名前はMarkdownの書き方のまま", "direction": "both", "markaki": "本文[^note]\n\n[^note]: 内容", "markdown": "本文[^note]\n\n[^note]: 内容" },
     { "id": "footnote-then-paragraph", "description": "脚注の内容と段落の間に空行を補う", "direction": "toMarkdown", "markaki": "※１）内容\n本文", "markdown": "[^1]: 内容\n\n本文" },
     { "id": "footnote-continuation", "description": "脚注の内容の直後の、2以上字下げした行は脚注の続き", "direction": "both", "markaki": "本文（※１）\n\n※１）レジで提示すると5%引き。\n　ただし、セール品は対象外。", "markdown": "本文[^1]\n\n[^1]: レジで提示すると5%引き。  \n    ただし、セール品は対象外。" },

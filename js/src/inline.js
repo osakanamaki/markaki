@@ -1,6 +1,12 @@
 // 行の中の記法（太字・斜体・脚注の参照）と、Markdown向けのエスケープ。
 
-import { asciiDigitsToFullwidth, fullwidthDigitsToAscii, isPunctuation, isWhitespace } from './chars.js';
+import {
+  MARKAKI_NUMBER_SOURCE,
+  asciiDigitsToFullwidth,
+  fullwidthDigitsToAscii,
+  isPunctuation,
+  isWhitespace,
+} from './chars.js';
 
 // ---------------------------------------------------------------------------
 // 退避（変換してはいけない部分を一時的に記号に置き換える）
@@ -20,6 +26,8 @@ export const CODE_SPAN_PATTERN = /(`+)(.+?)(?<!`)\1(?!`)/g;
 export const LINK_PATTERN = /!?\[[^\]\n]*\]\([^)\s]*\)/g;
 /** 脚注の参照（Markdownの書き方 [^1]）。 */
 export const FOOTNOTE_REFERENCE_PATTERN = /\[\^[^\]\s]+\]/g;
+/** 脚注の参照（Markakiの書き方 （※１））。数字は半角でもよい（（※1））。 */
+const MARKAKI_FOOTNOTE_REFERENCE_PATTERN = new RegExp(`（※(${MARKAKI_NUMBER_SOURCE})）`, 'g');
 /** そのまま書いたURL。 */
 export const BARE_URL_PATTERN = /https?:\/\/[A-Za-z0-9\-._~:/?#@!$&'+,;=%]+/g;
 
@@ -172,8 +180,8 @@ export function convertInlineToMarkdown(text) {
   result = convertBracketEmphasis(result, tokens, STRONG_STYLE);
   result = convertBracketEmphasis(result, tokens, EMPHASIS_STYLE);
 
-  // 脚注の参照（※１） → [^1]
-  result = result.replace(/（※([０-９]+)）/g, (_, digits) => `[^${fullwidthDigitsToAscii(digits)}]`);
+  // 脚注の参照（※１） → [^1]。数字は半角でもよい（（※1））
+  result = result.replace(MARKAKI_FOOTNOTE_REFERENCE_PATTERN, (_, digits) => `[^${fullwidthDigitsToAscii(digits)}]`);
 
   return tokens.restore(result);
 }
@@ -375,7 +383,7 @@ export function convertInlineToMarkaki(text) {
   const literalSymbols = new LiteralSymbols(tokens);
   result = protectLiteralBracketPairs(result, literalSymbols, '【', '】');
   result = protectLiteralBracketPairs(result, literalSymbols, '『', '』');
-  result = result.replace(/（※[０-９]+）/g, (reference) => literalSymbols.store(reference));
+  result = result.replace(MARKAKI_FOOTNOTE_REFERENCE_PATTERN, (reference) => literalSymbols.store(reference));
 
   // HTMLタグの強調。エスケープされたタグ（\<strong>）は文字なので変換しない
   result = result.replace(/(?<!\\)<strong>(.*?)(?<!\\)<\/strong>/g, '【$1】');

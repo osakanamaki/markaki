@@ -57,6 +57,22 @@
       <ul id="warnings" class="warnings"></ul>
       <p id="status" class="status"></p>
     </section>
+
+    <section class="cheatsheet" aria-labelledby="cheatsheet-title">
+      <h2 id="cheatsheet-title">早見表</h2>
+      <p class="cheatsheet-lead">「試す」を押すと、編集中の欄のカーソル位置に例を挿入します。今あるMarkdownを右側に貼ると、左側がMarkakiになります。右側を編集しているときはMarkdownの例を右側に挿入するので、貼ったMarkdownは書き換わりません。</p>
+      <table class="cheatsheet-table">
+        <thead>
+          <tr>
+            <th scope="col">Markaki</th>
+            <th scope="col">Markdown</th>
+            <th scope="col" class="cheatsheet-action">試す</th>
+          </tr>
+        </thead>
+        <tbody id="cheatsheet-body"></tbody>
+      </table>
+      <p class="cheatsheet-more">入れ子の書き方、記号を文字のまま残す書き方、受け付けるMarkdownの記号などは<a href="https://github.com/osakanamaki/markaki/blob/main/docs/spec.md">仕様書</a>を参照してください。</p>
+    </section>
   </main>
 
   <footer class="site-footer">
