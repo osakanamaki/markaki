@@ -485,6 +485,11 @@ function convertQuoteBodyLine(text, isContinued) {
  */
 export function markdownToMarkaki(source, options = {}) {
   const warn = options.onWarning ?? (() => {});
+  /**
+   * まだ通知していない警告（行の順）。変換の最後にまとめて通知する。
+   * @type {{ code: string, line: number, message: string }[]}
+   */
+  let pendingWarnings = [];
   const { lines, endsWithNewline } = splitLines(source);
 
   /** @type {MarkakiRecord[]} */
@@ -538,16 +543,17 @@ export function markdownToMarkaki(source, options = {}) {
     const previous = records[records.length - 1];
     const lineNumber = index + 1;
 
-    // 受け付けない構文の警告。変換は止めず、Markakiの記法か本文として出力する
+    // 受け付けない構文の警告。変換は止めず、Markakiの記法か本文として出力する。
+    // 行の種類が決まった後で取り消すことがあるため、いったん pendingWarnings にためる
     if (previous !== undefined && previous.kind === 'paragraph' && SETEXT_UNDERLINE_PATTERN.test(line)) {
-      warn({
+      pendingWarnings.push({
         code: 'setext-heading',
         line: lineNumber,
         message: 'Setext見出し（下線式の見出し）には対応していません。見出しは「# 」で書いてください。',
       });
     }
     if (containsUnsupportedHtmlTag(line)) {
-      warn({
+      pendingWarnings.push({
         code: 'html-tag',
         line: lineNumber,
         message: 'HTMLタグはMarkakiでは文字として扱われ、Markdownに戻すとエスケープされます。',
@@ -712,6 +718,9 @@ export function markdownToMarkaki(source, options = {}) {
     // Markakiには字下げのコードブロックがないため、``` の囲みにする
     if (leadingSpaces >= 4 && (previous === undefined || previous.kind !== 'paragraph')) {
       list.reset();
+      // コードブロックの中のHTMLタグは文字のまま正しく残るため、この行のHTMLタグの警告は取り消す。
+      // 2行目からはこの分岐でまとめて読むため、行の先頭の警告の判定は通らない
+      pendingWarnings = pendingWarnings.filter((warning) => !(warning.code === 'html-tag' && warning.line === lineNumber));
       const codeLines = collectIndentedCode(lines, index);
       const marker = chooseFenceMarker(codeLines);
       records.push({ kind: 'code', text: marker });
@@ -738,6 +747,9 @@ export function markdownToMarkaki(source, options = {}) {
     index += 1;
   }
 
+  for (const warning of pendingWarnings) {
+    warn(warning);
+  }
   return joinLines(layoutRecords(records), endsWithNewline);
 }
 

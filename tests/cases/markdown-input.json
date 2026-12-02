@@ -19,6 +19,8 @@
     { "id": "md-html-tag-warning", "description": "変換しないHTMLタグは文字のまま残し、警告を出す", "direction": "toMarkaki", "markaki": "a<br>b\n<div>c</div>", "markdown": "a<br>b\n<div>c</div>", "toMarkakiWarnings": [{ "code": "html-tag", "line": 1 }, { "code": "html-tag", "line": 2 }] },
     { "id": "md-html-tag-in-code-no-warning", "description": "インラインコードの中のHTMLタグには警告を出さない", "direction": "toMarkaki", "markaki": "`<br>` と書く", "markdown": "`<br>` と書く" },
     { "id": "md-html-strong-no-warning", "description": "<strong> と <em> は【】『』に変換するため、警告を出さない", "direction": "toMarkaki", "markaki": "【a】『b』", "markdown": "<strong>a</strong><em>b</em>" },
+    { "id": "md-html-tag-in-indented-code-no-warning", "description": "字下げのコードブロックの中のHTMLタグには警告を出さない", "direction": "toMarkaki", "markaki": "本文\n\n```\n<div>\n<br>\n```", "markdown": "本文\n\n    <div>\n    <br>" },
+    { "id": "md-html-tag-in-list-indented-code-no-warning", "description": "項目の後の字下げのコードブロックの中のHTMLタグにも警告を出さない", "direction": "toMarkaki", "markaki": "・a\n\n```\n  <br>\n```", "markdown": "- a\n\n      <br>" },
     { "id": "md-strong-underscore", "description": "__文__ も太字", "direction": "toMarkaki", "markaki": "【太字】。", "markdown": "__太字__。" },
     { "id": "md-emphasis-underscore", "description": "_文_ も斜体", "direction": "toMarkaki", "markaki": "これは「『斜体』」", "markdown": "これは「_斜体_」" },
     { "id": "md-snake-case", "description": "単語の中の_は斜体にしない", "direction": "toMarkaki", "markaki": "snake_case_name", "markdown": "snake_case_name" },
