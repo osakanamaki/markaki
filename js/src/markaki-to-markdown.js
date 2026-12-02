@@ -71,6 +71,11 @@ const LIST_MARKER_RULES = [
     pattern: new RegExp(`^(${MARKAKI_NUMBER_SOURCE})．(?![０-９0-9])(.*)$`),
     toItem: (m) => ({ type: 'ordered', number: Number(fullwidthDigitsToAscii(m[1])), content: m[2] }),
   },
+  // 番号付きリスト（Markaki）：（１）。脚注の参照（※１）とは「※」で区別される
+  {
+    pattern: new RegExp(`^（(${MARKAKI_NUMBER_SOURCE})）(.*)$`),
+    toItem: (m) => ({ type: 'ordered', number: Number(fullwidthDigitsToAscii(m[1])), content: m[2] }),
+  },
   // 番号付きリスト（Markaki）：①
   {
     pattern: new RegExp(`^(${CIRCLED_NUMBER_CLASS})(.*)$`, 'u'),
