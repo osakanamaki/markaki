@@ -6,7 +6,7 @@
 
 import { CIRCLED_NUMBER_CLASS, FULLWIDTH_SPACE, asciiDigitsToFullwidth, joinLines, splitLines } from './chars.js';
 import { isFenceClosing, parseFenceOpening } from './fence.js';
-import { convertInlineToMarkaki } from './inline.js';
+import { CODE_SPAN_PATTERN, convertInlineToMarkaki } from './inline.js';
 
 // ---------------------------------------------------------------------------
 // 行の判定に使うパターン
@@ -21,6 +21,12 @@ const QUOTE_PATTERN = /^ {0,3}>/;
 const LIST_ITEM_PATTERN = /^([ \t]*)([-*+]|\d{1,9}[.)])( +|$)(.*)$/;
 const TASK_PATTERN = /^\[([ xX])\](?: +(.*))?$/;
 const TABLE_DELIMITER_PATTERN = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
+/** Setext見出しの下線（段落の直後の = や - だけの行）。 */
+const SETEXT_UNDERLINE_PATTERN = /^ {0,3}(?:=+|-+)[ \t]*$/;
+/** HTMLタグ（エスケープされたものを除く）。1つ目のグループはタグの名前。 */
+const HTML_TAG_PATTERN = /(?<!\\)<\/?([A-Za-z][A-Za-z0-9-]*)(?:\s[^<>]*)?\/?>/g;
+/** Markakiの記法に変換するHTMLタグ（<strong> は【】、<em> は『』）。 */
+const CONVERTED_HTML_TAGS = new Set(['strong', 'em']);
 
 /** Markaki → Markdown で、中身のないチェックリストの項目に置く中身。 */
 const EMPTY_TASK_CONTENT = '&nbsp;';
@@ -100,6 +106,20 @@ function parseListItem(line, maxIndent) {
     return null;
   }
   return { indent, marker: match[2], spacesAfterMarker: match[3].length, rest: match[4] };
+}
+
+/**
+ * 行に、Markakiの記法に変換しないHTMLタグがあるかどうか（インラインコードの中は除く）。
+ * @param {string} line
+ */
+function containsUnsupportedHtmlTag(line) {
+  const withoutCode = line.replace(CODE_SPAN_PATTERN, '');
+  for (const match of withoutCode.matchAll(HTML_TAG_PATTERN)) {
+    if (!CONVERTED_HTML_TAGS.has(match[1])) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -464,6 +484,7 @@ function convertQuoteBodyLine(text, isContinued) {
  * @param {{ onWarning?: (warning: { code: string, line: number, message: string }) => void }} options
  */
 export function markdownToMarkaki(source, options = {}) {
+  const warn = options.onWarning ?? (() => {});
   const { lines, endsWithNewline } = splitLines(source);
 
   /** @type {MarkakiRecord[]} */
@@ -515,6 +536,23 @@ export function markdownToMarkaki(source, options = {}) {
     // 行末の半角スペース（Markdownの改行の記号）は取り除く
     const line = rawLine.replace(/[ \t]+$/, '');
     const previous = records[records.length - 1];
+    const lineNumber = index + 1;
+
+    // 受け付けない構文の警告。変換は止めず、Markakiの記法か本文として出力する
+    if (previous !== undefined && previous.kind === 'paragraph' && SETEXT_UNDERLINE_PATTERN.test(line)) {
+      warn({
+        code: 'setext-heading',
+        line: lineNumber,
+        message: 'Setext見出し（下線式の見出し）には対応していません。見出しは「# 」で書いてください。',
+      });
+    }
+    if (containsUnsupportedHtmlTag(line)) {
+      warn({
+        code: 'html-tag',
+        line: lineNumber,
+        message: 'HTMLタグはMarkakiでは文字として扱われ、Markdownに戻すとエスケープされます。',
+      });
+    }
 
     if (!QUOTE_PATTERN.test(line)) {
       quoteList.reset();
