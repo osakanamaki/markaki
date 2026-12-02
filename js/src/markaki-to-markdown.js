@@ -66,6 +66,11 @@ const LIST_MARKER_RULES = [
     pattern: new RegExp(`^(${MARKAKI_NUMBER_SOURCE})）(.*)$`),
     toItem: (m) => ({ type: 'ordered', number: Number(fullwidthDigitsToAscii(m[1])), content: m[2] }),
   },
+  // 番号付きリスト（Markaki）：１．。「．」の直後が数字のときは、小数・日付・節の番号なので本文にする
+  {
+    pattern: new RegExp(`^(${MARKAKI_NUMBER_SOURCE})．(?![０-９0-9])(.*)$`),
+    toItem: (m) => ({ type: 'ordered', number: Number(fullwidthDigitsToAscii(m[1])), content: m[2] }),
+  },
   // 番号付きリスト（Markaki）：①
   {
     pattern: new RegExp(`^(${CIRCLED_NUMBER_CLASS})(.*)$`, 'u'),
