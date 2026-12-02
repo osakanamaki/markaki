@@ -103,6 +103,24 @@ function parseListItem(line, maxIndent) {
 }
 
 /**
+ * 空行の後の字下げした行が、どの項目の続きの段落かを求める。
+ * 最も深い項目から祖先へさかのぼり、本文の開始列が字下げ以下の最初の項目を探す。
+ * その項目の本文の開始列から4つ以上深い字下げ（字下げのコードブロック）は、どの項目の段落にもしない。
+ * @param {{ markdownContentColumn: number }[]} items 1段目から最も深い項目まで
+ * @param {number} leadingSpaces 行頭の空白の幅
+ * @returns {number} 項目の添字。どの項目の段落でもなければ -1
+ */
+function findOwnerItemDepth(items, leadingSpaces) {
+  for (let depth = items.length - 1; depth >= 0; depth--) {
+    const column = items[depth].markdownContentColumn;
+    if (leadingSpaces >= column) {
+      return leadingSpaces < column + INDENTED_CODE_WIDTH ? depth : -1;
+    }
+  }
+  return -1;
+}
+
+/**
  * 項目が段落を中断できるかどうか（CommonMarkの規則）。
  * 段落の直後では、「1」以外の番号で始まる番号付きリストと、中身のない項目は、リストにならず段落の続きになる。
  * @param {ListItem} listItem
@@ -460,8 +478,11 @@ export function markdownToMarkaki(source, options = {}) {
    */
   let openCode = null;
 
-  /** 空行の直前で開いていたリストの最後の項目。空行の後の、項目の続きの段落の判定に使う。 */
-  let itemBeforeBlank = null;
+  /**
+   * 空行の直前で開いていたリストの項目（1段目から最も深い項目まで）。空行の後の、項目の続きの段落の判定に使う。
+   * @type {{ markdownContentColumn: number, markakiContentPosition: number }[]}
+   */
+  let itemsBeforeBlank = [];
 
   let index = 0;
   while (index < lines.length) {
@@ -528,9 +549,9 @@ export function markdownToMarkaki(source, options = {}) {
       // 項目の続きの段落（markakiIndent を持つ段落）の後の空行では、項目とのつながりを保つ
       const followsItemParagraph = previous !== undefined && previous.kind === 'paragraph' && previous.markakiIndent !== undefined;
       if (list.isOpen()) {
-        itemBeforeBlank = list.lastItem();
+        itemsBeforeBlank = [...list.stack];
       } else if (previous === undefined || (previous.kind !== 'blank' && !followsItemParagraph)) {
-        itemBeforeBlank = null;
+        itemsBeforeBlank = [];
       }
       list.reset();
       records.push({ kind: 'blank', text: '' });
@@ -591,7 +612,8 @@ export function markdownToMarkaki(source, options = {}) {
     }
 
     // リストの項目。空行の直後は、空行の前の項目の中の入れ子になれる
-    const openItem = list.isOpen() ? list.lastItem() : previous !== undefined && previous.kind === 'blank' ? itemBeforeBlank : null;
+    const lastItemBeforeBlank = itemsBeforeBlank.length > 0 ? itemsBeforeBlank[itemsBeforeBlank.length - 1] : null;
+    const openItem = list.isOpen() ? list.lastItem() : previous !== undefined && previous.kind === 'blank' ? lastItemBeforeBlank : null;
     const listItem = parseListItem(line, maxListItemIndent(openItem));
     // 段落（脚注の内容を含む）の直後では、段落を中断できない項目は段落の続きになる
     const followsParagraph = previous !== undefined && (previous.kind === 'paragraph' || previous.kind === 'footnote');
@@ -634,15 +656,14 @@ export function markdownToMarkaki(source, options = {}) {
 
     // 空行を挟んだ、リスト項目の続きの段落（項目の本文の開始列から、4つ未満の字下げ）。
     // Markakiでは空行でリストが終わるため、項目の本文の位置まで全角スペースで字下げした段落にする
+    // 段落が属する項目は、最も深い項目から祖先へさかのぼって、本文の開始列が字下げ以下の項目とする
     const leadingSpaces = measureLeadingSpaces(line);
-    if (
-      previous !== undefined &&
-      previous.kind === 'blank' &&
-      itemBeforeBlank !== null &&
-      leadingSpaces >= itemBeforeBlank.markdownContentColumn &&
-      leadingSpaces < itemBeforeBlank.markdownContentColumn + 4
-    ) {
-      const markakiIndent = FULLWIDTH_SPACE.repeat(itemBeforeBlank.markakiContentPosition);
+    const ownerDepth = previous !== undefined && previous.kind === 'blank' ? findOwnerItemDepth(itemsBeforeBlank, leadingSpaces) : -1;
+    if (ownerDepth >= 0) {
+      const ownerItem = itemsBeforeBlank[ownerDepth];
+      // 祖先の項目の段落が来たら、それより深い項目は終わる
+      itemsBeforeBlank = itemsBeforeBlank.slice(0, ownerDepth + 1);
+      const markakiIndent = FULLWIDTH_SPACE.repeat(ownerItem.markakiContentPosition);
       const content = convertBodyLine(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
       records.push({ kind: 'paragraph', text: markakiIndent + content, markakiIndent });
       index += 1;
