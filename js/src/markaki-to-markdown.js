@@ -30,7 +30,8 @@ const TAB_IN_INDENT_PATTERN = /^[ 　]*\t/;
 const MARKAKI_HEADING_PATTERN = /^(■|◆|▼+)(.*)$/;
 const MARKDOWN_HEADING_PATTERN = /^(#{1,6})(?: +(.*))?$/;
 
-const MARKAKI_RULE_PATTERN = /^＝{3,}$/;
+// 行末の全角スペースは、空行の判定と同じく空白として扱う
+const MARKAKI_RULE_PATTERN = /^＝{3,}　*$/;
 const MARKDOWN_RULE_PATTERN = /^(?:-{3,}|\*{3,})$/;
 
 const MARKAKI_FOOTNOTE_PATTERN = /^※([０-９]+)）(.*)$/;
