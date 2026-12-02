@@ -7,7 +7,7 @@ Markakiの変換器（JS版、今後のPython版など）が共通で使うテ�
 ## ファイル
 
 - `cases/*.json`：要素ごとのテストケース。ファイル名の順に実行します。
-- `case.schema.json`：ケースファイルのJSON Schema。
+- `case.schema.json`：ケースファイルのJSON Schema。JS版では `js/test/case-schema.test.js` で、各ケースファイルがこれに合うかを確かめます。
 
 ## 形式
 
