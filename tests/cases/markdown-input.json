@@ -60,6 +60,7 @@
     { "id": "md-literal-ordered-fullwidth-period-decimal", "description": "「．」の直後が数字の「１．５倍」は、Markakiでも本文なので囲まない", "direction": "toMarkaki", "markaki": "１．５倍になった", "markdown": "１．５倍になった" },
     { "id": "md-literal-ordered-fullwidth-parentheses", "description": "行頭の「（１）」も、Markakiで項目になるのでコードで囲む", "direction": "toMarkaki", "markaki": "`（１）`背景\n`（1）`目的", "markdown": "（１）背景  \n（1）目的" },
     { "id": "md-literal-ordered-halfwidth-parentheses", "description": "半角括弧の「(1)」は、Markakiでも本文なので囲まない", "direction": "toMarkaki", "markaki": "(1)背景", "markdown": "(1)背景" },
+    { "id": "md-literal-ordered-fullwidth-period-empty", "description": "「．」の後に中身がない「２０２６．」は、Markakiでも本文なので囲まない", "direction": "toMarkaki", "markaki": "２０２６．", "markdown": "２０２６．" },
     { "id": "md-literal-brackets-adjacent", "description": "隣り合う括弧の組は、間の括弧を1つのコードにまとめる（`` でつながって崩れないように）", "direction": "toMarkaki", "markaki": "`【`重要`】【`至急`】`件名", "markdown": "【重要】【至急】件名" },
     { "id": "md-literal-brackets-adjacent-round-trip", "description": "1つにまとめたコードは往復で保たれる", "direction": "both", "markaki": "`【`重要`】【`至急`】`件名", "markdown": "`【`重要`】【`至急`】`件名" },
     { "id": "md-literal-brackets-adjacent-mixed", "description": "【】と『』が隣り合うときもまとめる", "direction": "toMarkaki", "markaki": "`【`a`】『`b`』`", "markdown": "【a】『b』" },
