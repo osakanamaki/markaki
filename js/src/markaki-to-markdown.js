@@ -36,7 +36,12 @@ const MARKDOWN_RULE_PATTERN = /^(?:-{3,}|\*{3,})$/;
 const MARKAKI_FOOTNOTE_PATTERN = /^※([０-９]+)）(.*)$/;
 const MARKDOWN_FOOTNOTE_PATTERN = /^\[\^([^\]\s]+)\]:(?: (.*))?$/;
 
-const ALERT_PATTERN = /^\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/;
+/** 脚注の続きの行とみなす、行頭の字下げの最小の幅（全角スペース1つ）。 */
+const FOOTNOTE_CONTINUATION_MIN_WIDTH = 2;
+/** Markdownで脚注の続きの行に付ける字下げ。 */
+const FOOTNOTE_CONTINUATION_INDENT = '    ';
+
+const ALERT_PATTERN =/^\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/;
 
 const TABLE_DELIMITER_PATTERN = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
 
@@ -263,7 +268,7 @@ class MarkdownListState {
  * @property {string} text  出力する行（行末の改行スペースは含まない）
  * @property {number} [depth]           引用の深さ
  * @property {string} [quoteBlock]      引用の中身の種類 'empty' | 'alert' | 'heading' | 'list' | 'text'
- * @property {boolean} [isContinuation] リスト項目の続きの行
+ * @property {boolean} [isContinuation] リスト項目・脚注の続きの行
  * @property {boolean} [isCode]         リスト項目の中のコードブロックの行
  */
 
@@ -428,6 +433,15 @@ export function markakiToMarkdown(source, options = {}) {
       continue;
     }
 
+    // 脚注の続きの行（脚注の内容の直後の、2以上字下げされた行）
+    const previous = records[records.length - 1];
+    if (previous !== undefined && previous.kind === 'footnote' && measureIndentWidth(indent) >= FOOTNOTE_CONTINUATION_MIN_WIDTH) {
+      const text = FOOTNOTE_CONTINUATION_INDENT + convertBodyText(indentedRest);
+      records.push({ kind: 'footnote', text, isContinuation: true });
+      index += 1;
+      continue;
+    }
+
     // 段落
     list.reset();
     records.push({ kind: 'paragraph', text: escapeMarkdownIndentedCode(convertBodyText(line)) });
@@ -556,6 +570,11 @@ function needsHardLineBreak(current, next) {
   }
   if (current.kind === 'list' && next.kind === 'list') {
     return next.isContinuation === true && !current.isCode && !next.isCode;
+  }
+  if (current.kind === 'footnote' && next.kind === 'footnote') {
+    // 中身のない脚注の内容（[^1]:）の後は、改行の記号がなくても次の行から内容が始まる
+    const isEmptyFootnote = /^\[\^[^\]\s]+\]:$/.test(current.text);
+    return next.isContinuation === true && !isEmptyFootnote;
   }
   return false;
 }
