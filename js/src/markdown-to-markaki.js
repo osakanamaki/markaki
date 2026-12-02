@@ -80,6 +80,8 @@ function measureLeadingSpaces(line) {
 
 /** 字下げのコードブロックになる、行頭の空白の幅。 */
 const INDENTED_CODE_WIDTH = 4;
+/** GFMで、空行の後の行を脚注の2つ目以降の段落にするのに必要な字下げの幅。 */
+const FOOTNOTE_PARAGRAPH_INDENT_WIDTH = 4;
 
 /**
  * @typedef {object} ListItem
@@ -510,6 +512,9 @@ export function markdownToMarkaki(source, options = {}) {
    */
   let itemsBeforeBlank = [];
 
+  /** 空行の直前が脚注の内容（またはその段落）だったかどうか。空行の後の、脚注の2つ目以降の段落の判定に使う。 */
+  let footnoteBeforeBlank = false;
+
   let index = 0;
   while (index < lines.length) {
     const rawLine = lines[index];
@@ -596,6 +601,12 @@ export function markdownToMarkaki(source, options = {}) {
         itemsBeforeBlank = [...list.stack];
       } else if (previous === undefined || (previous.kind !== 'blank' && !followsItemParagraph)) {
         itemsBeforeBlank = [];
+      }
+      // 脚注の段落の後の空行でも、脚注とのつながりを保つ
+      if (previous !== undefined && previous.kind === 'footnote') {
+        footnoteBeforeBlank = true;
+      } else if (previous === undefined || (previous.kind !== 'blank' && !followsItemParagraph)) {
+        footnoteBeforeBlank = false;
       }
       list.reset();
       records.push({ kind: 'blank', text: '' });
@@ -709,6 +720,22 @@ export function markdownToMarkaki(source, options = {}) {
       // 祖先の項目の段落が来たら、それより深い項目は終わる
       itemsBeforeBlank = itemsBeforeBlank.slice(0, ownerDepth + 1);
       const markakiIndent = FULLWIDTH_SPACE.repeat(ownerItem.markakiContentPosition);
+      const content = convertBodyLine(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
+      records.push({ kind: 'paragraph', text: markakiIndent + content, markakiIndent });
+      index += 1;
+      continue;
+    }
+
+    // 空行を挟んだ、脚注の2つ目以降の段落（GFMでは半角スペース4つから8つ未満の字下げ）。
+    // Markakiでは空行で脚注が終わるため、リストの項目の続きの段落と同じく、全角スペース1つで字下げした段落にする
+    if (
+      previous !== undefined &&
+      previous.kind === 'blank' &&
+      footnoteBeforeBlank &&
+      leadingSpaces >= FOOTNOTE_PARAGRAPH_INDENT_WIDTH &&
+      leadingSpaces < FOOTNOTE_PARAGRAPH_INDENT_WIDTH + INDENTED_CODE_WIDTH
+    ) {
+      const markakiIndent = FULLWIDTH_SPACE;
       const content = convertBodyLine(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
       records.push({ kind: 'paragraph', text: markakiIndent + content, markakiIndent });
       index += 1;
