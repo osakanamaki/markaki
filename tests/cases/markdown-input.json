@@ -41,6 +41,13 @@
     { "id": "md-literal-brackets-adjacent-round-trip", "description": "1つにまとめたコードは往復で保たれる", "direction": "both", "markaki": "`【`重要`】【`至急`】`件名", "markdown": "`【`重要`】【`至急`】`件名" },
     { "id": "md-literal-brackets-adjacent-mixed", "description": "【】と『』が隣り合うときもまとめる", "direction": "toMarkaki", "markaki": "`【`a`】『`b`』`", "markdown": "【a】『b』" },
     { "id": "md-literal-brackets-nested", "description": "入れ子の括弧は、重なった括弧を1つのコードにまとめる", "direction": "toMarkaki", "markaki": "`【【`a`】】`", "markdown": "【【a】】" },
-    { "id": "md-literal-footnote-reference-adjacent", "description": "（※１）と括弧が隣り合うときもまとめる", "direction": "toMarkaki", "markaki": "本文`（※１）【`注`】`", "markdown": "本文（※１）【注】" }
+    { "id": "md-literal-footnote-reference-adjacent", "description": "（※１）と括弧が隣り合うときもまとめる", "direction": "toMarkaki", "markaki": "本文`（※１）【`注`】`", "markdown": "本文（※１）【注】" },
+    { "id": "md-literal-escaped-strong", "description": "エスケープした「**」は、Markakiで太字にならないようコードで囲む", "direction": "toMarkaki", "markaki": "`**`重要`**`です", "markdown": "\\*\\*重要\\*\\*です" },
+    { "id": "md-literal-escaped-strong-round-trip", "description": "コードで囲んだ「**」は往復で保たれる", "direction": "both", "markaki": "`**`重要`**`です", "markdown": "`**`重要`**`です" },
+    { "id": "md-literal-escaped-footnote-reference", "description": "エスケープした「[^1]」は、脚注の参照にならないようコードで囲む", "direction": "toMarkaki", "markaki": "`[^1]`を参照", "markdown": "\\[^1\\]を参照" },
+    { "id": "md-literal-escaped-footnote-reference-bracket-only", "description": "開き括弧だけエスケープした「[^1]」もコードで囲む", "direction": "toMarkaki", "markaki": "`[^1]`を参照", "markdown": "\\[^1]を参照" },
+    { "id": "md-literal-escaped-strikethrough", "description": "エスケープした「~~」は、打消し線にならないようコードで囲む", "direction": "toMarkaki", "markaki": "`~~`消さない`~~`", "markdown": "\\~\\~消さない\\~\\~" },
+    { "id": "md-strikethrough-with-escaped-text", "description": "打消し線の中のエスケープは外し、打消し線はそのまま通す", "direction": "toMarkaki", "markaki": "~~a*b~~", "markdown": "~~a\\*b~~" },
+    { "id": "md-named-footnote-reference-kept", "description": "記法として書いた数字でない名前の脚注の参照は、コードで囲まない", "direction": "toMarkaki", "markaki": "本文[^note]と*", "markdown": "本文[^note]と\\*" }
   ]
 }
