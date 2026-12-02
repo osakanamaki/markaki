@@ -423,6 +423,8 @@ const MARKAKI_LINE_START_PATTERNS = [
   // 番号付きリスト（１） 1） １． ①）。「．」の直後が数字のときは本文（１．５倍）
   new RegExp(`^${MARKAKI_NUMBER_SOURCE}）`),
   new RegExp(`^${MARKAKI_NUMBER_SOURCE}．(?![０-９0-9])`),
+  // 番号付きリスト（（１））
+  new RegExp(`^（${MARKAKI_NUMBER_SOURCE}）`),
   new RegExp(`^${CIRCLED_NUMBER_CLASS}`, 'u'),
   // Markdownの箇条書き・番号付きリスト（- 1.）。記号の後に空白があるときだけ項目になる
   /^[-*+](?= )/,
