@@ -22,7 +22,10 @@ const LIST_ITEM_PATTERN = /^([ \t]*)([-*+]|\d{1,9}[.)])( +|$)(.*)$/;
 const TASK_PATTERN = /^\[([ xX])\](?: +(.*))?$/;
 const TABLE_DELIMITER_PATTERN = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
 
-const HEADING_MARKERS = ['■', '◆', '▼', '▼▼', '▼▼▼', '▼▼▼▼'];
+/** Markaki → Markdown で、中身のないチェックリストの項目に置く中身。 */
+const EMPTY_TASK_CONTENT = '&nbsp;';
+
+const HEADING_MARKERS =['■', '◆', '▼', '▼▼', '▼▼▼', '▼▼▼▼'];
 const RULE_TEXT = '＝'.repeat(24);
 
 // ---------------------------------------------------------------------------
@@ -315,6 +318,10 @@ class MarkakiListState {
     if (task) {
       markakiMarker = task[1] === ' ' ? '未）' : '済）';
       content = task[2] ?? '';
+      // 中身のないチェックリストの項目に置いた空白の文字参照（Markaki → Markdown の出力）は、中身なしに戻す
+      if (content === EMPTY_TASK_CONTENT) {
+        content = '';
+      }
     } else if (isBullet) {
       markakiMarker = '・';
     } else {

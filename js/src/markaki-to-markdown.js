@@ -41,7 +41,10 @@ const FOOTNOTE_CONTINUATION_MIN_WIDTH = 2;
 /** Markdownで脚注の続きの行に付ける字下げ。 */
 const FOOTNOTE_CONTINUATION_INDENT = '    ';
 
-const ALERT_PATTERN =/^\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/;
+/** 中身のないチェックリストの項目に置く中身（GFMでチェックボックスにするため）。 */
+const EMPTY_TASK_CONTENT = '&nbsp;';
+
+const ALERT_PATTERN = /^\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/;
 
 const TABLE_DELIMITER_PATTERN = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
 
@@ -252,7 +255,8 @@ class MarkdownListState {
     let body = item.content === '' ? '' : convertBodyText(item.content);
     if (item.type === 'task') {
       const box = item.checked ? '[x]' : '[ ]';
-      body = body === '' ? box : box + ' ' + body;
+      // GFMでは、記号の後に中身がないとチェックボックスにならないため、空白の文字参照を置く
+      body = box + ' ' + (body === '' ? EMPTY_TASK_CONTENT : body);
     }
     return ' '.repeat(indentColumn) + marker + (body === '' ? '' : ' ' + body);
   }
