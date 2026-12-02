@@ -383,15 +383,16 @@ export function convertInlineToMarkaki(text) {
 
   // 太字の斜体（***文*** と ___文___）。先に変換しないと【『文】』のように括弧が交差する
   result = result.replace(/(?<!\\)\*\*\*(?=\S)(.+?)(?<=[^\s\\])\*\*\*/g, '【『$1』】');
-  result = result.replace(/(?<![\\A-Za-z0-9])___(?=\S)(.+?)(?<=[^\s\\])___(?![A-Za-z0-9])/g, '【『$1』】');
+  // 「_」は、前後が文字・数字（日本語の文字を含む）のときは強調にならない（CommonMarkの規則）
+  result = result.replace(/(?<![\\\p{L}\p{N}])___(?=\S)(.+?)(?<=[^\s\\])___(?![\p{L}\p{N}])/gu, '【『$1』】');
 
   // 太字（**文** と __文__）
   result = result.replace(/(?<!\\)\*\*(?=\S)(.+?)(?<=[^\s\\])\*\*/g, '【$1】');
-  result = result.replace(/(?<![\\A-Za-z0-9])__(?=\S)(.+?)(?<=[^\s\\])__(?![A-Za-z0-9])/g, '【$1】');
+  result = result.replace(/(?<![\\\p{L}\p{N}])__(?=\S)(.+?)(?<=[^\s\\])__(?![\p{L}\p{N}])/gu, '【$1】');
 
   // 斜体（*文* と _文_）
   result = result.replace(/(?<![\\*])\*(?=[^\s*])(.+?)(?<=[^\s\\*])\*(?!\*)/g, '『$1』');
-  result = result.replace(/(?<![\\A-Za-z0-9_])_(?=[^\s_])(.+?)(?<=[^\s\\_])_(?![A-Za-z0-9_])/g, '『$1』');
+  result = result.replace(/(?<![\\\p{L}\p{N}_])_(?=[^\s_])(.+?)(?<=[^\s\\_])_(?![\p{L}\p{N}_])/gu, '『$1』');
 
   // 脚注の参照 [^1] → （※１）。数字でない名前はMarkdownの書き方のまま残す
   result = result.replace(/(?<!\\)\[\^(\d+)\]/g, (_, digits) => `（※${asciiDigitsToFullwidth(digits)}）`);
