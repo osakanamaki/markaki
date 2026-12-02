@@ -159,26 +159,52 @@ function convertFrom(sideName) {
 // ---------------------------------------------------------------------------
 
 /**
- * Markakiの入力欄のカーソル位置に例を挿入し、右側の変換結果を更新する。
- * 入力を消さないよう、置き換えはせずに挿入する（選んでいた範囲も残す）。
- * 例はブロックの記法なので、行の途中に入れるときは前後に改行を補い、例を独立した行にする。
- * @param {string} example
+ * 早見表の例を挿入する前後に置く改行の数。
+ * Markakiは行ごとに記法を判定するので、例が独立した行になればよい（改行1つ）。
+ * Markdownは、段落の直後の「---」が見出しの下線になるなど前の行とつながるため、空行を挟む（改行2つ）。
  */
-function insertIntoMarkaki(example) {
-  const textarea = SIDES.markaki.textarea;
+const BLOCK_SEPARATOR_NEWLINES = {
+  markaki: 1,
+  markdown: 2,
+};
+
+/**
+ * 欄のカーソル位置に、例をほかの行から独立したブロックとして挿入する。
+ * 入力を消さないよう、置き換えはせずに挿入する（選んでいた範囲も残す）。
+ * @param {HTMLTextAreaElement} textarea
+ * @param {string} example
+ * @param {number} separatorNewlines 前後の行との間に必要な改行の数
+ */
+function insertBlock(textarea, example, separatorNewlines) {
   const text = textarea.value;
   const position = textarea.selectionEnd;
   const before = text.slice(0, position);
   const after = text.slice(position);
-  const prefix = before === '' || before.endsWith('\n') ? '' : '\n';
-  const suffix = after === '' || after.startsWith('\n') ? '' : '\n';
+
+  // 挿入位置の前後にすでにある改行を数え、足りない分だけ補う（先頭・末尾では補わない）
+  const newlinesBefore = /\n*$/.exec(before)[0].length;
+  const newlinesAfter = /^\n*/.exec(after)[0].length;
+  const prefix = before === '' ? '' : '\n'.repeat(Math.max(0, separatorNewlines - newlinesBefore));
+  const suffix = after === '' ? '' : '\n'.repeat(Math.max(0, separatorNewlines - newlinesAfter));
   textarea.value = before + prefix + example + suffix + after;
 
   // 挿入した例の直後にカーソルを置く。続けて「試す」を押すと、その後ろに入る
   const cursor = before.length + prefix.length + example.length;
   textarea.focus();
   textarea.setSelectionRange(cursor, cursor);
-  convertFrom('markaki');
+}
+
+/**
+ * 早見表の例を、編集中の欄（最後に入力があった欄）に挿入し、反対側の変換結果を更新する。
+ * Markdownを編集しているときにMarkakiの欄へ挿入すると、右側が左側から作り直され、
+ * 貼ったMarkdown（空行の数やHTMLタグなど）が書き換わってしまう。
+ * そのため、Markdownの欄にはMarkdownの例を挿入し、編集中の欄の内容を保つ。
+ * @param {{ markaki: string, markdown: string }} row
+ */
+function insertExample(row) {
+  const sideName = sourceSide;
+  insertBlock(SIDES[sideName].textarea, row[sideName], BLOCK_SEPARATOR_NEWLINES[sideName]);
+  convertFrom(sideName);
 }
 
 function createCodeBlock(text) {
@@ -206,8 +232,8 @@ function renderCheatsheet() {
     button.type = 'button';
     button.className = 'small';
     button.textContent = '試す';
-    button.setAttribute('aria-label', `${row.label}の例をMarkakiの入力欄に挿入する`);
-    button.addEventListener('click', () => insertIntoMarkaki(row.markaki));
+    button.setAttribute('aria-label', `${row.label}の例を編集中の欄に挿入する`);
+    button.addEventListener('click', () => insertExample(row));
     actionCell.append(button);
 
     const tableRow = document.createElement('tr');
