@@ -27,6 +27,8 @@
     { "id": "ordered-fullwidth-parentheses-halfwidth-digit", "description": "「（）」の中の数字は半角でもよい", "direction": "toMarkdown", "markaki": "（1）あああ\n（10）いいい", "markdown": "1. あああ\n10. いいい" },
     { "id": "ordered-fullwidth-parentheses-right-aligned", "description": "右そろえで書いた「　（８）」と「（１０）」は同じ階層", "direction": "toMarkdown", "markaki": "　（８）あ\n　（９）い\n（１０）う", "markdown": "8. あ\n9. い\n10. う" },
     { "id": "ordered-fullwidth-parentheses-footnote-reference", "description": "行頭の脚注の参照（※１）は、番号付きリストにしない", "direction": "toMarkdown", "markaki": "（※１）から始まる本文", "markdown": "[^1]から始まる本文" },
+    { "id": "ordered-fullwidth-parentheses-year", "description": "行頭の括弧で囲んだ年号も項目になる（spec に明記）", "direction": "toMarkdown", "markaki": "（２０２６）年の目標", "markdown": "2026. 年の目標" },
+    { "id": "ordered-fullwidth-parentheses-year-literal", "description": "文字のまま書くときは、括弧で囲んだ数字をコードで囲む", "direction": "both", "markaki": "`（２０２６）`年の目標", "markdown": "`（２０２６）`年の目標" },
     { "id": "ordered-halfwidth-parentheses", "description": "半角括弧の「(1)」はMarkdownの記法ではないので本文", "direction": "toMarkdown", "markaki": "(1)あああ\n(1) いいい", "markdown": "(1)あああ  \n(1) いいい" },
     { "id": "ordered-parentheses-mixed", "description": "括弧の中で全角と半角が混ざったものは本文", "direction": "toMarkdown", "markaki": "（1)あああ\n(１)いいい", "markdown": "（1)あああ  \n(１)いいい" },
     { "id": "ordered-mixed-fullwidth-digit", "description": "全角数字と半角の)が混ざったものは本文", "direction": "toMarkdown", "markaki": "１)あああ", "markdown": "１)あああ" },
