@@ -30,7 +30,8 @@ const TAB_IN_INDENT_PATTERN = /^[ 　]*\t/;
 const MARKAKI_HEADING_PATTERN = /^(■|◆|▼+)(.*)$/;
 const MARKDOWN_HEADING_PATTERN = /^(#{1,6})(?: +(.*))?$/;
 
-const MARKAKI_RULE_PATTERN = /^＝{3,}$/;
+// 行末の全角スペースは、空行の判定と同じく空白として扱う
+const MARKAKI_RULE_PATTERN = /^＝{3,}　*$/;
 const MARKDOWN_RULE_PATTERN = /^(?:-{3,}|\*{3,})$/;
 
 const MARKAKI_FOOTNOTE_PATTERN = /^※([０-９]+)）(.*)$/;
@@ -41,7 +42,10 @@ const FOOTNOTE_CONTINUATION_MIN_WIDTH = 2;
 /** Markdownで脚注の続きの行に付ける字下げ。 */
 const FOOTNOTE_CONTINUATION_INDENT = '    ';
 
-const ALERT_PATTERN =/^\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/;
+/** 中身のないチェックリストの項目に置く中身（GFMでチェックボックスにするため）。 */
+const EMPTY_TASK_CONTENT = '&nbsp;';
+
+const ALERT_PATTERN = /^\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/;
 
 const TABLE_DELIMITER_PATTERN = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
 
@@ -252,7 +256,8 @@ class MarkdownListState {
     let body = item.content === '' ? '' : convertBodyText(item.content);
     if (item.type === 'task') {
       const box = item.checked ? '[x]' : '[ ]';
-      body = body === '' ? box : box + ' ' + body;
+      // GFMでは、記号の後に中身がないとチェックボックスにならないため、空白の文字参照を置く
+      body = box + ' ' + (body === '' ? EMPTY_TASK_CONTENT : body);
     }
     return ' '.repeat(indentColumn) + marker + (body === '' ? '' : ' ' + body);
   }
@@ -479,7 +484,9 @@ function convertQuoteLine(quote, quoteList) {
     return { ...record, text: prefix + ' ' + quoteList.renderItem(item), quoteBlock: 'list' };
   }
   quoteList.reset();
-  return { ...record, text: prefix + ' ' + convertBodyText(quote.content), quoteBlock: 'text' };
+  // 引用の中でも、行頭の半角スペース4つ以上は字下げのコードブロックになるため、段落と同じくエスケープする
+  const text = escapeMarkdownIndentedCode(convertBodyText(quote.content));
+  return { ...record, text: prefix + ' ' + text, quoteBlock: 'text' };
 }
 
 // ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@
 
 import { CIRCLED_NUMBER_CLASS, FULLWIDTH_SPACE, asciiDigitsToFullwidth, joinLines, splitLines } from './chars.js';
 import { isFenceClosing, parseFenceOpening } from './fence.js';
-import { convertInlineToMarkaki } from './inline.js';
+import { CODE_SPAN_PATTERN, convertInlineToMarkaki } from './inline.js';
 
 // ---------------------------------------------------------------------------
 // 行の判定に使うパターン
@@ -21,8 +21,17 @@ const QUOTE_PATTERN = /^ {0,3}>/;
 const LIST_ITEM_PATTERN = /^([ \t]*)([-*+]|\d{1,9}[.)])( +|$)(.*)$/;
 const TASK_PATTERN = /^\[([ xX])\](?: +(.*))?$/;
 const TABLE_DELIMITER_PATTERN = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
+/** Setext見出しの下線（段落の直後の = や - だけの行）。 */
+const SETEXT_UNDERLINE_PATTERN = /^ {0,3}(?:=+|-+)[ \t]*$/;
+/** HTMLタグ（エスケープされたものを除く）。1つ目のグループはタグの名前。 */
+const HTML_TAG_PATTERN = /(?<!\\)<\/?([A-Za-z][A-Za-z0-9-]*)(?:\s[^<>]*)?\/?>/g;
+/** Markakiの記法に変換するHTMLタグ（<strong> は【】、<em> は『』）。 */
+const CONVERTED_HTML_TAGS = new Set(['strong', 'em']);
 
-const HEADING_MARKERS = ['■', '◆', '▼', '▼▼', '▼▼▼', '▼▼▼▼'];
+/** Markaki → Markdown で、中身のないチェックリストの項目に置く中身。 */
+const EMPTY_TASK_CONTENT = '&nbsp;';
+
+const HEADING_MARKERS =['■', '◆', '▼', '▼▼', '▼▼▼', '▼▼▼▼'];
 const RULE_TEXT = '＝'.repeat(24);
 
 // ---------------------------------------------------------------------------
@@ -97,6 +106,51 @@ function parseListItem(line, maxIndent) {
     return null;
   }
   return { indent, marker: match[2], spacesAfterMarker: match[3].length, rest: match[4] };
+}
+
+/**
+ * 行に、Markakiの記法に変換しないHTMLタグがあるかどうか（インラインコードの中は除く）。
+ * @param {string} line
+ */
+function containsUnsupportedHtmlTag(line) {
+  const withoutCode = line.replace(CODE_SPAN_PATTERN, '');
+  for (const match of withoutCode.matchAll(HTML_TAG_PATTERN)) {
+    if (!CONVERTED_HTML_TAGS.has(match[1])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 空行の後の字下げした行が、どの項目の続きの段落かを求める。
+ * 最も深い項目から祖先へさかのぼり、本文の開始列が字下げ以下の最初の項目を探す。
+ * その項目の本文の開始列から4つ以上深い字下げ（字下げのコードブロック）は、どの項目の段落にもしない。
+ * @param {{ markdownContentColumn: number }[]} items 1段目から最も深い項目まで
+ * @param {number} leadingSpaces 行頭の空白の幅
+ * @returns {number} 項目の添字。どの項目の段落でもなければ -1
+ */
+function findOwnerItemDepth(items, leadingSpaces) {
+  for (let depth = items.length - 1; depth >= 0; depth--) {
+    const column = items[depth].markdownContentColumn;
+    if (leadingSpaces >= column) {
+      return leadingSpaces < column + INDENTED_CODE_WIDTH ? depth : -1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * 項目が段落を中断できるかどうか（CommonMarkの規則）。
+ * 段落の直後では、「1」以外の番号で始まる番号付きリストと、中身のない項目は、リストにならず段落の続きになる。
+ * @param {ListItem} listItem
+ */
+function canInterruptParagraph(listItem) {
+  if (listItem.rest === '') {
+    return false;
+  }
+  const isOrdered = /^\d/.test(listItem.marker);
+  return !isOrdered || Number(listItem.marker.slice(0, -1)) === 1;
 }
 
 /**
@@ -315,6 +369,10 @@ class MarkakiListState {
     if (task) {
       markakiMarker = task[1] === ' ' ? '未）' : '済）';
       content = task[2] ?? '';
+      // 中身のないチェックリストの項目に置いた空白の文字参照（Markaki → Markdown の出力）は、中身なしに戻す
+      if (content === EMPTY_TASK_CONTENT) {
+        content = '';
+      }
     } else if (isBullet) {
       markakiMarker = '・';
     } else {
@@ -342,8 +400,8 @@ class MarkakiListState {
 const MARKAKI_LINE_START_PATTERNS = [
   // 見出し（■ ◆ ▼）
   /^[■◆▼]+/,
-  // 区切り線（＝ を3本以上）
-  /^＝{3,}$/,
+  // 区切り線（＝ を3本以上。行末の全角スペースは無視される）
+  /^＝{3,}　*$/,
   // 脚注の内容（※１））
   /^※[０-９]+）/,
   // 引用（＞ と、半角の「> 」）
@@ -426,6 +484,7 @@ function convertQuoteBodyLine(text, isContinued) {
  * @param {{ onWarning?: (warning: { code: string, line: number, message: string }) => void }} options
  */
 export function markdownToMarkaki(source, options = {}) {
+  const warn = options.onWarning ?? (() => {});
   const { lines, endsWithNewline } = splitLines(source);
 
   /** @type {MarkakiRecord[]} */
@@ -440,8 +499,11 @@ export function markdownToMarkaki(source, options = {}) {
    */
   let openCode = null;
 
-  /** 空行の直前で開いていたリストの最後の項目。空行の後の、項目の続きの段落の判定に使う。 */
-  let itemBeforeBlank = null;
+  /**
+   * 空行の直前で開いていたリストの項目（1段目から最も深い項目まで）。空行の後の、項目の続きの段落の判定に使う。
+   * @type {{ markdownContentColumn: number, markakiContentPosition: number }[]}
+   */
+  let itemsBeforeBlank = [];
 
   let index = 0;
   while (index < lines.length) {
@@ -474,6 +536,23 @@ export function markdownToMarkaki(source, options = {}) {
     // 行末の半角スペース（Markdownの改行の記号）は取り除く
     const line = rawLine.replace(/[ \t]+$/, '');
     const previous = records[records.length - 1];
+    const lineNumber = index + 1;
+
+    // 受け付けない構文の警告。変換は止めず、Markakiの記法か本文として出力する
+    if (previous !== undefined && previous.kind === 'paragraph' && SETEXT_UNDERLINE_PATTERN.test(line)) {
+      warn({
+        code: 'setext-heading',
+        line: lineNumber,
+        message: 'Setext見出し（下線式の見出し）には対応していません。見出しは「# 」で書いてください。',
+      });
+    }
+    if (containsUnsupportedHtmlTag(line)) {
+      warn({
+        code: 'html-tag',
+        line: lineNumber,
+        message: 'HTMLタグはMarkakiでは文字として扱われ、Markdownに戻すとエスケープされます。',
+      });
+    }
 
     if (!QUOTE_PATTERN.test(line)) {
       quoteList.reset();
@@ -508,9 +587,9 @@ export function markdownToMarkaki(source, options = {}) {
       // 項目の続きの段落（markakiIndent を持つ段落）の後の空行では、項目とのつながりを保つ
       const followsItemParagraph = previous !== undefined && previous.kind === 'paragraph' && previous.markakiIndent !== undefined;
       if (list.isOpen()) {
-        itemBeforeBlank = list.lastItem();
+        itemsBeforeBlank = [...list.stack];
       } else if (previous === undefined || (previous.kind !== 'blank' && !followsItemParagraph)) {
-        itemBeforeBlank = null;
+        itemsBeforeBlank = [];
       }
       list.reset();
       records.push({ kind: 'blank', text: '' });
@@ -571,9 +650,12 @@ export function markdownToMarkaki(source, options = {}) {
     }
 
     // リストの項目。空行の直後は、空行の前の項目の中の入れ子になれる
-    const openItem = list.isOpen() ? list.lastItem() : previous !== undefined && previous.kind === 'blank' ? itemBeforeBlank : null;
+    const lastItemBeforeBlank = itemsBeforeBlank.length > 0 ? itemsBeforeBlank[itemsBeforeBlank.length - 1] : null;
+    const openItem = list.isOpen() ? list.lastItem() : previous !== undefined && previous.kind === 'blank' ? lastItemBeforeBlank : null;
     const listItem = parseListItem(line, maxListItemIndent(openItem));
-    if (listItem) {
+    // 段落（脚注の内容を含む）の直後では、段落を中断できない項目は段落の続きになる
+    const followsParagraph = previous !== undefined && (previous.kind === 'paragraph' || previous.kind === 'footnote');
+    if (listItem && (!followsParagraph || canInterruptParagraph(listItem))) {
       records.push({ kind: 'list', text: list.renderItem(listItem, isContinuedByNextLine(nextLine, false)) });
       index += 1;
       continue;
@@ -612,15 +694,14 @@ export function markdownToMarkaki(source, options = {}) {
 
     // 空行を挟んだ、リスト項目の続きの段落（項目の本文の開始列から、4つ未満の字下げ）。
     // Markakiでは空行でリストが終わるため、項目の本文の位置まで全角スペースで字下げした段落にする
+    // 段落が属する項目は、最も深い項目から祖先へさかのぼって、本文の開始列が字下げ以下の項目とする
     const leadingSpaces = measureLeadingSpaces(line);
-    if (
-      previous !== undefined &&
-      previous.kind === 'blank' &&
-      itemBeforeBlank !== null &&
-      leadingSpaces >= itemBeforeBlank.markdownContentColumn &&
-      leadingSpaces < itemBeforeBlank.markdownContentColumn + 4
-    ) {
-      const markakiIndent = FULLWIDTH_SPACE.repeat(itemBeforeBlank.markakiContentPosition);
+    const ownerDepth = previous !== undefined && previous.kind === 'blank' ? findOwnerItemDepth(itemsBeforeBlank, leadingSpaces) : -1;
+    if (ownerDepth >= 0) {
+      const ownerItem = itemsBeforeBlank[ownerDepth];
+      // 祖先の項目の段落が来たら、それより深い項目は終わる
+      itemsBeforeBlank = itemsBeforeBlank.slice(0, ownerDepth + 1);
+      const markakiIndent = FULLWIDTH_SPACE.repeat(ownerItem.markakiContentPosition);
       const content = convertBodyLine(line.replace(/^[ \t]+/, ''), isContinuedByNextLine(nextLine, false));
       records.push({ kind: 'paragraph', text: markakiIndent + content, markakiIndent });
       index += 1;
@@ -682,7 +763,7 @@ function convertQuoteLine(quote, quoteList, isContinued) {
   }
   quoteList.reset();
   // 中身の行頭がMarkakiの記法（＞ ■ ・ など）として読まれる場合は、コードで囲む
-  const content = convertQuoteBodyLine(quote.content, isContinued);
+  const content = convertQuoteBodyLine(restoreLeadingEntity(quote.content), isContinued);
   return { ...record, text: prefix + content, quoteBlock: content === '' ? 'empty' : 'text' };
 }
 

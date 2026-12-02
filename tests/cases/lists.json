@@ -22,6 +22,9 @@
     { "id": "task-with-bullet", "description": "・未）・済）も受け付ける", "direction": "toMarkdown", "markaki": "・未）牛乳を買う\n・済）卵を買う", "markdown": "- [ ] 牛乳を買う\n- [x] 卵を買う" },
     { "id": "task-markdown-input", "description": "Markdownの「- [ ] 」「- [x] 」も受け付ける", "direction": "toMarkdown", "markaki": "- [ ] 牛乳\n- [x] 卵\n- [X] パン", "markdown": "- [ ] 牛乳\n- [x] 卵\n- [x] パン" },
     { "id": "task-nested-under-ordered", "description": "番号付きリストの下のチェックリスト", "direction": "both", "markaki": "３）課題一覧確認\n　　未）Ａ社案件キャッチアップ\n　　未）来季プロジェクトメンバー再編", "markdown": "3. 課題一覧確認\n   - [ ] Ａ社案件キャッチアップ\n   - [ ] 来季プロジェクトメンバー再編" },
+    { "id": "task-empty", "description": "中身のないチェックリストの項目は、GFMでチェックボックスになるよう空白の文字参照を置く", "direction": "both", "markaki": "未）\n済）", "markdown": "- [ ] &nbsp;\n- [x] &nbsp;" },
+    { "id": "task-empty-with-bullet", "description": "中身のない「・未）」も同じ", "direction": "toMarkdown", "markaki": "・未）", "markdown": "- [ ] &nbsp;" },
+    { "id": "task-literal-nbsp", "description": "中身として書いた「&nbsp;」は、エスケープして中身のない項目と区別する", "direction": "both", "markaki": "未）&nbsp;", "markdown": "- [ ] \\&nbsp;" },
     { "id": "list-mixed-types", "description": "種類の違う項目の入れ子", "direction": "both", "markaki": "・持ち物\n　１）財布\n　　　未）小銭", "markdown": "- 持ち物\n  1. 財布\n     - [ ] 小銭" }
   ]
 }

@@ -11,6 +11,9 @@
     { "id": "quote-inline", "description": "引用の中のインライン記法", "direction": "both", "markaki": "＞【重要】です", "markdown": "> **重要**です" },
     { "id": "quote-then-paragraph", "description": "引用と段落の間に空行を補う", "direction": "toMarkdown", "markaki": "＞引用\n本文", "markdown": "> 引用\n\n本文" },
     { "id": "alert-note", "description": "＞[!NOTE]は警告メッセージ。1行目の行末に改行のスペースは付けない", "direction": "both", "markaki": "＞[!NOTE]\n＞閉店は２０時です。", "markdown": "> [!NOTE]\n> 閉店は２０時です。" },
-    { "id": "alert-kinds", "description": "TIP IMPORTANT WARNING CAUTION", "direction": "both", "markaki": "＞[!TIP]\n＞あ\n\n＞[!IMPORTANT]\n＞い\n\n＞[!WARNING]\n＞う\n\n＞[!CAUTION]\n＞え", "markdown": "> [!TIP]\n> あ\n\n> [!IMPORTANT]\n> い\n\n> [!WARNING]\n> う\n\n> [!CAUTION]\n> え" }
+    { "id": "alert-kinds", "description": "TIP IMPORTANT WARNING CAUTION", "direction": "both", "markaki": "＞[!TIP]\n＞あ\n\n＞[!IMPORTANT]\n＞い\n\n＞[!WARNING]\n＞う\n\n＞[!CAUTION]\n＞え", "markdown": "> [!TIP]\n> あ\n\n> [!IMPORTANT]\n> い\n\n> [!WARNING]\n> う\n\n> [!CAUTION]\n> え" },
+    { "id": "quote-indented-code-escape", "description": "引用の中の、半角スペース4つ以上の字下げは文字参照にする（字下げのコードブロックにしない）", "direction": "toMarkdown", "markaki": ">     code", "markdown": "> &#32;   code" },
+    { "id": "quote-indented-code-escape-tab", "description": "引用の中のタブの字下げも文字参照にする", "direction": "toMarkdown", "markaki": "＞\tcode", "markdown": "> &#9;code" },
+    { "id": "quote-indented-code-escape-to-markaki", "description": "引用の中の行頭の文字参照は、元の空白に戻す", "direction": "toMarkaki", "markaki": "＞    code", "markdown": "> &#32;   code" }
   ]
 }
