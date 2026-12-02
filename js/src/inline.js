@@ -322,6 +322,46 @@ function protectLiteralBracketPairs(text, literalSymbols, open, close) {
   return result;
 }
 
+/** 打消し線の「~~文~~」（3本以上の「~」は打消し線にならない）。 */
+const STRIKETHROUGH_PATTERN = /(?<![\\~])~~(?!~)([^~]+?)(?<![\\~])~~(?!~)/g;
+/** Markakiで太字として受け付ける「**文**」（Markaki → Markdown の判定と同じ形）。 */
+const MARKAKI_STRONG_PATTERN = /\*\*([^*]+?)\*\*/g;
+/** 打消し線として読まれる「~~文~~」（エスケープを外した後の判定に使う）。 */
+const LITERAL_STRIKETHROUGH_PATTERN = /(?<!~)~~(?!~)([^~]+?)(?<!~)~~(?!~)/g;
+
+/**
+ * Markdownで記法として書かれ、Markakiでもそのまま記法として使うもの（打消し線と、数字でない名前の脚注の参照）を退避する。
+ * 打消し線は中身も変換するため、記号の「~~」だけを退避する。
+ * @param {string} text
+ * @param {ProtectedTokens} tokens
+ */
+function protectMarkdownSyntaxKeptInMarkaki(text, tokens) {
+  let result = text;
+  result = result.replace(STRIKETHROUGH_PATTERN, (_, inner) => tokens.store('~~') + inner + tokens.store('~~'));
+  result = result.replace(/(?<!\\)\[\^[^\]\s]+\]/g, (reference) => tokens.store(reference));
+  return result;
+}
+
+/**
+ * エスケープを外した後に残った「**文**」「~~文~~」「[^…]」の記号を、コードで囲むために退避する。
+ * 記法として書かれたものは、ここまでに変換または退避が済んでいるため、残っているのは文字として書かれたものだけ。
+ * @param {string} text
+ * @param {LiteralSymbols} literalSymbols
+ */
+function protectLiteralMarkdownSyntax(text, literalSymbols) {
+  let result = text;
+  result = result.replace(
+    MARKAKI_STRONG_PATTERN,
+    (_, inner) => literalSymbols.store('**') + inner + literalSymbols.store('**'),
+  );
+  result = result.replace(
+    LITERAL_STRIKETHROUGH_PATTERN,
+    (_, inner) => literalSymbols.store('~~') + inner + literalSymbols.store('~~'),
+  );
+  result = result.replace(FOOTNOTE_REFERENCE_PATTERN, (reference) => literalSymbols.store(reference));
+  return result;
+}
+
 /**
  * Markdownの1行（ブロックの記号を除いた中身）を、Markakiのインラインに変換する。
  * @param {string} text
@@ -343,21 +383,28 @@ export function convertInlineToMarkaki(text) {
 
   // 太字の斜体（***文*** と ___文___）。先に変換しないと【『文】』のように括弧が交差する
   result = result.replace(/(?<!\\)\*\*\*(?=\S)(.+?)(?<=[^\s\\])\*\*\*/g, '【『$1』】');
-  result = result.replace(/(?<![\\A-Za-z0-9])___(?=\S)(.+?)(?<=[^\s\\])___(?![A-Za-z0-9])/g, '【『$1』】');
+  // 「_」は、前後が文字・数字（日本語の文字を含む）のときは強調にならない（CommonMarkの規則）
+  result = result.replace(/(?<![\\\p{L}\p{N}])___(?=\S)(.+?)(?<=[^\s\\])___(?![\p{L}\p{N}])/gu, '【『$1』】');
 
   // 太字（**文** と __文__）
   result = result.replace(/(?<!\\)\*\*(?=\S)(.+?)(?<=[^\s\\])\*\*/g, '【$1】');
-  result = result.replace(/(?<![\\A-Za-z0-9])__(?=\S)(.+?)(?<=[^\s\\])__(?![A-Za-z0-9])/g, '【$1】');
+  result = result.replace(/(?<![\\\p{L}\p{N}])__(?=\S)(.+?)(?<=[^\s\\])__(?![\p{L}\p{N}])/gu, '【$1】');
 
   // 斜体（*文* と _文_）
   result = result.replace(/(?<![\\*])\*(?=[^\s*])(.+?)(?<=[^\s\\*])\*(?!\*)/g, '『$1』');
-  result = result.replace(/(?<![\\A-Za-z0-9_])_(?=[^\s_])(.+?)(?<=[^\s\\_])_(?![A-Za-z0-9_])/g, '『$1』');
+  result = result.replace(/(?<![\\\p{L}\p{N}_])_(?=[^\s_])(.+?)(?<=[^\s\\_])_(?![\p{L}\p{N}_])/gu, '『$1』');
 
   // 脚注の参照 [^1] → （※１）。数字でない名前はMarkdownの書き方のまま残す
-  result = result.replace(/\[\^(\d+)\]/g, (_, digits) => `（※${asciiDigitsToFullwidth(digits)}）`);
+  result = result.replace(/(?<!\\)\[\^(\d+)\]/g, (_, digits) => `（※${asciiDigitsToFullwidth(digits)}）`);
+
+  // エスケープを外した後に残る「~~」「[^…]」と区別するため、記法として書かれたものを先に退避する
+  result = protectMarkdownSyntaxKeptInMarkaki(result, tokens);
 
   // エスケープ（\* など）を外す
   result = result.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+
+  // エスケープを外した結果がMarkakiの記法になる記号は、コードで囲んで文字のまま残す（spec 変換方針2）
+  result = protectLiteralMarkdownSyntax(result, literalSymbols);
 
   // 退避した記号をコードにする（隣り合う記号は1つのコードにまとめる）
   result = literalSymbols.wrapInCode(result);
