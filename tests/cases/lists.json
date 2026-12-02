@@ -20,6 +20,7 @@
     { "id": "ordered-fullwidth-period-right-aligned", "description": "右そろえで書いた「　８．」と「１０．」は同じ階層", "direction": "toMarkdown", "markaki": "　８．えええ\n　９．おおお\n１０．かかか", "markdown": "8. えええ\n9. おおお\n10. かかか" },
     { "id": "ordered-fullwidth-period-halfwidth-digit", "description": "「．」の前の数字は半角でもよい", "direction": "toMarkdown", "markaki": "1．あああ", "markdown": "1. あああ" },
     { "id": "ordered-fullwidth-period-decimal", "description": "「．」の直後が数字のときは、小数・日付・節の番号として本文にする", "direction": "toMarkdown", "markaki": "１．５倍になった\n２０２６．１１．２９\n１．１　背景\n1．5倍", "markdown": "１．５倍になった  \n２０２６．１１．２９  \n１．１　背景  \n1．5倍" },
+    { "id": "ordered-fullwidth-period-empty", "description": "「．」の後に中身がない行は、文の終わりの「．」として本文にする", "direction": "toMarkdown", "markaki": "２０２６．\n１．　", "markdown": "２０２６．  \n１．　" },
     { "id": "ordered-fullwidth-period-mixed", "description": "全角数字と半角のピリオドが混ざった「１.」は本文", "direction": "toMarkdown", "markaki": "１.あああ", "markdown": "１.あああ" },
     { "id": "ordered-fullwidth-period-nested", "description": "「１．」の下の入れ子も「１）」と同じく読む", "direction": "toMarkdown", "markaki": "１．あ\n　　・い", "markdown": "1. あ\n   - い" },
     { "id": "ordered-mixed-fullwidth-digit", "description": "全角数字と半角の)が混ざったものは本文", "direction": "toMarkdown", "markaki": "１)あああ", "markdown": "１)あああ" },
