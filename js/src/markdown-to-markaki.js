@@ -31,7 +31,7 @@ const CONVERTED_HTML_TAGS = new Set(['strong', 'em']);
 /** Markaki → Markdown で、中身のないチェックリストの項目に置く中身。 */
 const EMPTY_TASK_CONTENT = '&nbsp;';
 
-const HEADING_MARKERS =['■', '◆', '▼', '▼▼', '▼▼▼', '▼▼▼▼'];
+const HEADING_MARKERS = ['■', '◆', '▼', '▼▼', '▼▼▼', '▼▼▼▼'];
 const RULE_TEXT = '＝'.repeat(24);
 
 // ---------------------------------------------------------------------------
