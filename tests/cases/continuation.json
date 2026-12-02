@@ -8,6 +8,9 @@
     { "id": "continuation-not-deep-enough", "description": "項目より2以上深くなければリストが終わり、空行を補う", "direction": "toMarkdown", "markaki": "・あ\n　・い\n　続かない", "markdown": "- あ\n  - い\n\n　続かない" },
     { "id": "list-then-paragraph", "description": "字下げのない行が来たらリストは終わり、空行を補う", "direction": "toMarkdown", "markaki": "・りんご\n本文", "markdown": "- りんご\n\n本文" },
     { "id": "list-blank-then-indented", "description": "空行を挟んだ字下げの行は段落", "direction": "both", "markaki": "・りんご\n\n　字下げした段落", "markdown": "- りんご\n\n　字下げした段落" },
-    { "id": "paragraph-then-list", "description": "段落と箇条書きの間に空行を補う", "direction": "toMarkdown", "markaki": "本文\n・りんご", "markdown": "本文\n\n- りんご" }
+    { "id": "paragraph-then-list", "description": "段落と箇条書きの間に空行を補う", "direction": "toMarkdown", "markaki": "本文\n・りんご", "markdown": "本文\n\n- りんご" },
+    { "id": "continuation-ancestor-item-paragraph", "description": "空行を挟んで外側の項目の本文の位置に字下げした段落は、外側の項目の続きの段落", "direction": "toMarkaki", "markaki": "・a\n　・b\n\n　c", "markdown": "- a\n  - b\n\n  c" },
+    { "id": "continuation-ancestor-closes-deeper", "description": "外側の項目の段落が来たら、内側の項目は終わる", "direction": "toMarkaki", "markaki": "・a\n　・b\n\n　c\n\n　d", "markdown": "- a\n  - b\n\n  c\n\n    d" },
+    { "id": "continuation-ancestor-ordered", "description": "番号付きリストの項目の続きの段落も、外側の項目の位置にそろえる", "direction": "toMarkaki", "markaki": "１）a\n　　・b\n\n　　c", "markdown": "1. a\n   - b\n\n   c" }
   ]
 }

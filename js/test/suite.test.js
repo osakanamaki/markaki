@@ -54,6 +54,7 @@ for (const fileName of listCaseFiles()) {
         test(`${testCase.id}：Markdown → Markaki（${testCase.description}）`, () => {
           const result = convertCollectingWarnings(toMarkaki, testCase.markdown);
           assert.equal(result.output, testCase.markaki);
+          assert.deepEqual(result.warnings, testCase.toMarkakiWarnings ?? []);
         });
       }
     }

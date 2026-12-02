@@ -19,18 +19,22 @@
           "direction": { "enum": ["both", "toMarkdown", "toMarkaki"] },
           "markaki": { "type": "string" },
           "markdown": { "type": "string" },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": ["code", "line"],
-              "additionalProperties": false,
-              "properties": {
-                "code": { "type": "string" },
-                "line": { "type": "integer", "minimum": 1 }
-              }
-            }
-          }
+          "warnings": { "$ref": "#/$defs/warnings" },
+          "toMarkakiWarnings": { "$ref": "#/$defs/warnings" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "line"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 }
         }
       }
     }
