@@ -383,7 +383,7 @@ export function convertInlineToMarkaki(text) {
   const literalSymbols = new LiteralSymbols(tokens);
   result = protectLiteralBracketPairs(result, literalSymbols, '【', '】');
   result = protectLiteralBracketPairs(result, literalSymbols, '『', '』');
-  result = result.replace(/（※[０-９]+）/g, (reference) => literalSymbols.store(reference));
+  result = result.replace(MARKAKI_FOOTNOTE_REFERENCE_PATTERN, (reference) => literalSymbols.store(reference));
 
   // HTMLタグの強調。エスケープされたタグ（\<strong>）は文字なので変換しない
   result = result.replace(/(?<!\\)<strong>(.*?)(?<!\\)<\/strong>/g, '【$1】');
