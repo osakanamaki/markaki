@@ -4,7 +4,14 @@
 // 2. 空行をまとめ、不要な引用の空行を取り除いて出力する。
 // 出力はMarkakiの標準形（全角スペースで字下げ、記号の後に空白なし、区切り線は＝24本、番号は１））。
 
-import { CIRCLED_NUMBER_CLASS, FULLWIDTH_SPACE, asciiDigitsToFullwidth, joinLines, splitLines } from './chars.js';
+import {
+  CIRCLED_NUMBER_CLASS,
+  FULLWIDTH_SPACE,
+  MARKAKI_NUMBER_SOURCE,
+  asciiDigitsToFullwidth,
+  joinLines,
+  splitLines,
+} from './chars.js';
 import { isFenceClosing, parseFenceOpening } from './fence.js';
 import { CODE_SPAN_PATTERN, convertInlineToMarkaki } from './inline.js';
 
@@ -404,8 +411,8 @@ const MARKAKI_LINE_START_PATTERNS = [
   /^[■◆▼]+/,
   // 区切り線（＝ を3本以上。行末の全角スペースは無視される）
   /^＝{3,}　*$/,
-  // 脚注の内容（※１））
-  /^※[０-９]+）/,
+  // 脚注の内容（※１） ※1））
+  new RegExp(`^※${MARKAKI_NUMBER_SOURCE}）`),
   // 引用（＞ と、半角の「> 」）
   /^＞+/,
   /^>(?=[ >＞]|$)/,
@@ -413,8 +420,8 @@ const MARKAKI_LINE_START_PATTERNS = [
   /^・?(?:未|済)）/,
   // 箇条書き（・）
   /^・/,
-  // 番号付きリスト（１） ①）
-  /^[０-９]+）/,
+  // 番号付きリスト（１） 1） ①）
+  new RegExp(`^${MARKAKI_NUMBER_SOURCE}）`),
   new RegExp(`^${CIRCLED_NUMBER_CLASS}`, 'u'),
   // Markdownの箇条書き・番号付きリスト（- 1.）。記号の後に空白があるときだけ項目になる
   /^[-*+](?= )/,
