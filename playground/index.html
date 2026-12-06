@@ -25,54 +25,56 @@
     <div class="toolbar" role="toolbar" aria-label="変換の操作">
       <p class="hint">左右どちらを編集しても、もう一方に変換結果が表示されます。</p>
       <div class="actions">
-        <button type="button" id="sample-button">サンプル</button>
-        <button type="button" id="clear-button">クリア</button>
+        <!-- 絵文字は見た目の補助なので読み上げから外し、ボタンの名前は文字だけにする -->
+        <button type="button" id="sample-button"><span class="emoji" aria-hidden="true">📒</span>サンプル</button>
+        <button type="button" id="clear-button"><span class="emoji" aria-hidden="true">🗑️</span>クリア</button>
+        <button type="button" id="cheatsheet-button" aria-expanded="false" aria-controls="cheatsheet"><span class="emoji" aria-hidden="true">💡</span>早見表</button>
       </div>
     </div>
 
-    <div class="panes">
-      <section class="pane" id="markaki-pane">
-        <div class="pane-header">
-          <label for="markaki-text">Markaki</label>
-          <span class="pane-tools">
-            <span class="count" id="markaki-count"></span>
-            <button type="button" id="markaki-copy-button" class="small">コピー</button>
-          </span>
+    <div class="workspace">
+      <div class="editor">
+        <div class="panes">
+          <section class="pane" id="markaki-pane">
+            <div class="pane-header">
+              <label for="markaki-text">Markaki</label>
+              <span class="pane-tools">
+                <span class="count" id="markaki-count"></span>
+                <button type="button" id="markaki-copy-button" class="small">コピー</button>
+              </span>
+            </div>
+            <textarea id="markaki-text" spellcheck="false" autocomplete="off" placeholder="ここにMarkakiを入力すると、右側にMarkdownが表示されます"></textarea>
+          </section>
+          <section class="pane" id="markdown-pane">
+            <div class="pane-header">
+              <label for="markdown-text">Markdown</label>
+              <span class="pane-tools">
+                <span class="count" id="markdown-count"></span>
+                <button type="button" id="markdown-copy-button" class="small">コピー</button>
+              </span>
+            </div>
+            <textarea id="markdown-text" spellcheck="false" autocomplete="off" placeholder="ここにMarkdownを入力すると、左側にMarkakiが表示されます"></textarea>
+          </section>
         </div>
-        <textarea id="markaki-text" spellcheck="false" autocomplete="off" placeholder="ここにMarkakiを入力すると、右側にMarkdownが表示されます"></textarea>
-      </section>
-      <section class="pane" id="markdown-pane">
-        <div class="pane-header">
-          <label for="markdown-text">Markdown</label>
-          <span class="pane-tools">
-            <span class="count" id="markdown-count"></span>
-            <button type="button" id="markdown-copy-button" class="small">コピー</button>
-          </span>
+
+        <section class="messages" aria-live="polite">
+          <ul id="warnings" class="warnings"></ul>
+          <p id="status" class="status"></p>
+        </section>
+      </div>
+
+      <!-- 早見表。最初は閉じておき、「早見表」ボタンで開く。
+           横に広い画面では入力欄の右に、縦に長い画面では画面の下に出す（playground.css） -->
+      <aside class="cheatsheet" id="cheatsheet" aria-labelledby="cheatsheet-title" hidden>
+        <div class="cheatsheet-header">
+          <h2 id="cheatsheet-title">早見表</h2>
+          <button type="button" id="cheatsheet-close-button" class="small" aria-label="早見表を閉じる">閉じる</button>
         </div>
-        <textarea id="markdown-text" spellcheck="false" autocomplete="off" placeholder="ここにMarkdownを入力すると、左側にMarkakiが表示されます"></textarea>
-      </section>
+        <p class="cheatsheet-lead">「試す」を押すと、編集中の欄のカーソル位置に例を入れます。</p>
+        <ul class="cheatsheet-list" id="cheatsheet-list"></ul>
+        <p class="cheatsheet-more">入れ子の書き方、記号を文字のまま残す書き方、受け付けるMarkdownの記号などは<a href="https://github.com/osakanamaki/markaki/blob/main/docs/spec.md">仕様書</a>を参照してください。</p>
+      </aside>
     </div>
-
-    <section class="messages" aria-live="polite">
-      <ul id="warnings" class="warnings"></ul>
-      <p id="status" class="status"></p>
-    </section>
-
-    <section class="cheatsheet" aria-labelledby="cheatsheet-title">
-      <h2 id="cheatsheet-title">早見表</h2>
-      <p class="cheatsheet-lead">「試す」を押すと、編集中の欄のカーソル位置に例を挿入します。今あるMarkdownを右側に貼ると、左側がMarkakiになります。右側を編集しているときはMarkdownの例を右側に挿入するので、貼ったMarkdownは書き換わりません。</p>
-      <table class="cheatsheet-table">
-        <thead>
-          <tr>
-            <th scope="col">Markaki</th>
-            <th scope="col">Markdown</th>
-            <th scope="col" class="cheatsheet-action">試す</th>
-          </tr>
-        </thead>
-        <tbody id="cheatsheet-body"></tbody>
-      </table>
-      <p class="cheatsheet-more">入れ子の書き方、記号を文字のまま残す書き方、受け付けるMarkdownの記号などは<a href="https://github.com/osakanamaki/markaki/blob/main/docs/spec.md">仕様書</a>を参照してください。</p>
-    </section>
   </main>
 
   <footer class="site-footer">

@@ -67,7 +67,10 @@ const elements = {
   warnings: document.getElementById('warnings'),
   status: document.getElementById('status'),
   version: document.getElementById('version'),
-  cheatsheetBody: document.getElementById('cheatsheet-body'),
+  cheatsheetButton: document.getElementById('cheatsheet-button'),
+  cheatsheetPanel: document.getElementById('cheatsheet'),
+  cheatsheetCloseButton: document.getElementById('cheatsheet-close-button'),
+  cheatsheetList: document.getElementById('cheatsheet-list'),
 };
 
 // 最後に編集された欄。保存と、再読み込み時の復元に使う。
@@ -159,6 +162,14 @@ function convertFrom(sideName) {
 // ---------------------------------------------------------------------------
 
 /**
+ * 早見表を入力欄の右に並べる画面の条件（横に広い画面）。
+ * これに当てはまらない画面（縦に長い画面）では、早見表を画面の下に出す。
+ * playground.css の @media の条件と同じにする。
+ */
+const SIDE_PANEL_MEDIA_QUERY = '(orientation: landscape) and (min-width: 960px)';
+const sidePanelMedia = window.matchMedia(SIDE_PANEL_MEDIA_QUERY);
+
+/**
  * 早見表の例を挿入する前後に置く改行の数。
  * Markakiは行ごとに記法を判定するので、例が独立した行になればよい（改行1つ）。
  * Markdownは、段落の直後の「---」が見出しの下線になるなど前の行とつながるため、空行を挟む（改行2つ）。
@@ -174,8 +185,9 @@ const BLOCK_SEPARATOR_NEWLINES = {
  * @param {HTMLTextAreaElement} textarea
  * @param {string} example
  * @param {number} separatorNewlines 前後の行との間に必要な改行の数
+ * @param {boolean} shouldFocus 挿入したあと、欄にフォーカスを移すか
  */
-function insertBlock(textarea, example, separatorNewlines) {
+function insertBlock(textarea, example, separatorNewlines, shouldFocus) {
   const text = textarea.value;
   const position = textarea.selectionEnd;
   const before = text.slice(0, position);
@@ -190,7 +202,9 @@ function insertBlock(textarea, example, separatorNewlines) {
 
   // 挿入した例の直後にカーソルを置く。続けて「試す」を押すと、その後ろに入る
   const cursor = before.length + prefix.length + example.length;
-  textarea.focus();
+  if (shouldFocus) {
+    textarea.focus();
+  }
   textarea.setSelectionRange(cursor, cursor);
 }
 
@@ -199,11 +213,15 @@ function insertBlock(textarea, example, separatorNewlines) {
  * Markdownを編集しているときにMarkakiの欄へ挿入すると、右側が左側から作り直され、
  * 貼ったMarkdown（空行の数やHTMLタグなど）が書き換わってしまう。
  * そのため、Markdownの欄にはMarkdownの例を挿入し、編集中の欄の内容を保つ。
+ *
+ * 早見表を画面の下に出しているとき（スマートフォンなど）は、欄にフォーカスを移さない。
+ * フォーカスを移すと画面のキーボードが開き、早見表と入力欄の大半が隠れてしまうため。
  * @param {{ markaki: string, markdown: string }} row
  */
 function insertExample(row) {
   const sideName = sourceSide;
-  insertBlock(SIDES[sideName].textarea, row[sideName], BLOCK_SEPARATOR_NEWLINES[sideName]);
+  const shouldFocus = sidePanelMedia.matches;
+  insertBlock(SIDES[sideName].textarea, row[sideName], BLOCK_SEPARATOR_NEWLINES[sideName], shouldFocus);
   convertFrom(sideName);
 }
 
@@ -215,31 +233,69 @@ function createCodeBlock(text) {
   return pre;
 }
 
+/**
+ * 例の見出しと例の組を、説明リスト（dt / dd）に加える。
+ * @param {HTMLDListElement} list
+ * @param {string} term
+ * @param {string} example
+ */
+function appendExample(list, term, example) {
+  const termElement = document.createElement('dt');
+  termElement.textContent = term;
+  const exampleElement = document.createElement('dd');
+  exampleElement.append(createCodeBlock(example));
+  list.append(termElement, exampleElement);
+}
+
+// 1つの記法を1枚のカードにし、Markaki と Markdown の例を上下に並べる。
 function renderCheatsheet() {
   for (const row of buildCheatsheetRows()) {
-    const markakiCell = document.createElement('td');
-    const label = document.createElement('span');
-    label.className = 'cheatsheet-label';
-    label.textContent = row.label;
-    markakiCell.append(label, createCodeBlock(row.markaki));
+    const name = document.createElement('span');
+    name.className = 'cheatsheet-name';
+    name.textContent = row.label;
 
-    const markdownCell = document.createElement('td');
-    markdownCell.append(createCodeBlock(row.markdown));
-
-    const actionCell = document.createElement('td');
-    actionCell.className = 'cheatsheet-action';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'small';
     button.textContent = '試す';
     button.setAttribute('aria-label', `${row.label}の例を編集中の欄に挿入する`);
     button.addEventListener('click', () => insertExample(row));
-    actionCell.append(button);
 
-    const tableRow = document.createElement('tr');
-    tableRow.append(markakiCell, markdownCell, actionCell);
-    elements.cheatsheetBody.append(tableRow);
+    const header = document.createElement('div');
+    header.className = 'cheatsheet-card-header';
+    header.append(name, button);
+
+    const examples = document.createElement('dl');
+    examples.className = 'cheatsheet-examples';
+    appendExample(examples, 'Markaki', row.markaki);
+    appendExample(examples, 'Markdown', row.markdown);
+
+    const card = document.createElement('li');
+    card.className = 'cheatsheet-card';
+    card.append(header, examples);
+    elements.cheatsheetList.append(card);
   }
+}
+
+/**
+ * 早見表を開く、または閉じる。開いているかどうかはボタンの aria-expanded で伝える。
+ * @param {boolean} isOpen
+ */
+function setCheatsheetOpen(isOpen) {
+  elements.cheatsheetPanel.hidden = !isOpen;
+  elements.cheatsheetButton.setAttribute('aria-expanded', String(isOpen));
+  // 画面の下に出すときに、ページの最後が早見表に隠れないよう余白を足す（playground.css）
+  document.body.classList.toggle('cheatsheet-open', isOpen);
+}
+
+function isCheatsheetOpen() {
+  return !elements.cheatsheetPanel.hidden;
+}
+
+// 早見表を閉じ、開いたボタンにフォーカスを戻す（閉じたパネルの中にフォーカスが残らないようにする）
+function closeCheatsheet() {
+  setCheatsheetOpen(false);
+  elements.cheatsheetButton.focus();
 }
 
 // ---------------------------------------------------------------------------
@@ -274,12 +330,26 @@ elements.clearButton.addEventListener('click', () => {
   SIDES.markaki.textarea.focus();
 });
 
+elements.cheatsheetButton.addEventListener('click', () => {
+  setCheatsheetOpen(!isCheatsheetOpen());
+});
+
+elements.cheatsheetCloseButton.addEventListener('click', closeCheatsheet);
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && isCheatsheetOpen()) {
+    closeCheatsheet();
+  }
+});
+
 // ---------------------------------------------------------------------------
 // 起動
 // ---------------------------------------------------------------------------
 
 elements.version.textContent = `v${VERSION}`;
 renderCheatsheet();
+// 早見表は最初は閉じておく（開閉の状態は保存しない）
+setCheatsheetOpen(false);
 const saved = loadSavedState();
 if (saved) {
   SIDES[saved.source].textarea.value = saved.text;
