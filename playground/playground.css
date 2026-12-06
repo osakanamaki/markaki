@@ -88,6 +88,18 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
+/* ボタンの前に添える絵文字 */
+.emoji {
+  margin-right: 0.3em;
+}
+
+/* 早見表を開いているあいだは、ボタンを押した状態に見せる */
+#cheatsheet-button[aria-expanded="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
 button.small {
   padding: 2px 10px;
   font-size: 0.85rem;
@@ -158,6 +170,21 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* 入力欄と、横に広い画面で右に出す早見表を並べる */
+.workspace {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+}
+
+.editor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .panes {
@@ -251,9 +278,29 @@ textarea {
 
 /* 早見表 */
 .cheatsheet {
-  margin-top: 12px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 14px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* display を指定すると hidden 属性が効かなくなるため、閉じているときを明示する */
+.cheatsheet[hidden] {
+  display: none;
+}
+
+/* 表をスクロールしても、見出しと「閉じる」ボタンが見えるようにする */
+.cheatsheet-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0 4px;
+  background: var(--surface);
 }
 
 .cheatsheet h2 {
@@ -263,68 +310,112 @@ textarea {
 
 .cheatsheet-lead,
 .cheatsheet-more {
-  margin: 4px 0 12px;
+  margin: 0 0 10px;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 .cheatsheet-more {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
 }
 
-.cheatsheet-table {
-  width: 100%;
-  table-layout: fixed;
-  /* collapse では border-radius が効かないため、separate にして隙間を0にする */
-  border-collapse: separate;
-  border-spacing: 0;
-  background: var(--surface);
+/* 1つの記法を1枚のカードにする。幅に余裕があれば横に並べる */
+.cheatsheet-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+
+.cheatsheet-card {
   border: 1px solid var(--border);
   border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--bg);
+}
+
+.cheatsheet-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.cheatsheet-name {
+  font-weight: bold;
   font-size: 0.9rem;
 }
 
-.cheatsheet-table th,
-.cheatsheet-table td {
-  padding: 8px 10px;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid var(--border);
-}
-
-.cheatsheet-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.cheatsheet-table th {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.cheatsheet-table th.cheatsheet-action,
-.cheatsheet-table td.cheatsheet-action {
-  width: 5em;
-  text-align: center;
-}
-
-.cheatsheet-action button {
+.cheatsheet-card-header button {
   white-space: nowrap;
 }
 
-.cheatsheet-label {
-  display: block;
-  color: var(--muted);
-  font-size: 0.8rem;
+/* Markaki と Markdown の例を上下に並べ、左に見出しを置く */
+.cheatsheet-examples {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 6px 0 0;
+  font-size: 0.9rem;
 }
 
-/* 長い例（区切り線など）は、表の幅に収まるよう折り返す */
-.cheatsheet-table pre {
+.cheatsheet-examples dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.6rem;
+}
+
+.cheatsheet-examples dd {
+  margin: 0;
+}
+
+/* 長い例（区切り線など）は、カードの幅に収まるよう折り返す */
+.cheatsheet-examples pre {
   margin: 0;
   font-family: var(--mono);
   font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/*
+ * 横に広い画面：入力欄の右に並べる（入力欄の上には重ねない）。
+ * この条件は playground.js の SIDE_PANEL_MEDIA_QUERY と同じにする。
+ */
+@media (orientation: landscape) and (min-width: 960px) {
+  .cheatsheet {
+    flex: 0 0 340px;
+    /*
+     * 早見表の中身の高さで入力欄が引き伸ばされ、ページが縦に伸びないようにする。
+     * 高さは入力欄の側に合わせ、収まらない分は早見表の中でスクロールする。
+     */
+    contain: size;
+  }
+}
+
+/* 縦に長い画面：画面の下からせり出す。表の中だけスクロールする */
+@media (orientation: portrait), (max-width: 959px) {
+  .cheatsheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    height: 45vh;
+    height: 45dvh;
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
+  }
+
+  /* 早見表に隠れないよう、ページの最後まで上に送れるようにする */
+  body.cheatsheet-open {
+    padding-bottom: 45vh;
+    padding-bottom: 45dvh;
+  }
 }
 
 .site-footer {
@@ -353,21 +444,11 @@ textarea {
     min-height: 260px;
   }
 
-  .cheatsheet-table th,
-  .cheatsheet-table td {
-    padding: 6px;
+  .cheatsheet {
+    padding: 0 12px 12px;
   }
 
-  .cheatsheet-table th.cheatsheet-action,
-  .cheatsheet-table td.cheatsheet-action {
-    width: 4.5em;
-  }
-
-  .cheatsheet-action button {
-    padding: 2px 8px;
-  }
-
-  .cheatsheet-table pre {
+  .cheatsheet-examples pre {
     font-size: 13px;
   }
 }
