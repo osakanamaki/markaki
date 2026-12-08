@@ -20,6 +20,12 @@ import {
   escapeMarkdownLineStart,
 } from './inline.js';
 import { ListLevelResolver } from './list-nesting.js';
+import {
+  MARKAKI_TASK_CHARACTER_CLASS,
+  MARKDOWN_TASK_BOX_CLASS,
+  taskStateFromMarkaki,
+  taskStateFromMarkdownBox,
+} from './task-states.js';
 
 // ---------------------------------------------------------------------------
 // 行の判定に使うパターン
@@ -54,10 +60,10 @@ const INDENT_PATTERN = /^([ 　\t]*)(.*)$/;
 
 // リスト項目の記号。上から順に試す。
 const LIST_MARKER_RULES = [
-  // チェックリスト（Markaki）：未）済）・未）・済）
+  // チェックリスト（Markaki）：未）済）止）続）リ）保）？）と、「・」つきの形（・未））
   {
-    pattern: /^・?(未|済)）(.*)$/,
-    toItem: (m) => ({ type: 'task', checked: m[1] === '済', content: m[2] }),
+    pattern: new RegExp(`^・?(${MARKAKI_TASK_CHARACTER_CLASS})）(.*)$`),
+    toItem: (m) => ({ type: 'task', taskState: taskStateFromMarkaki(m[1]), content: m[2] }),
   },
   // 箇条書き（Markaki）：・
   { pattern: /^・(.*)$/, toItem: (m) => ({ type: 'bullet', content: m[1] }) },
@@ -83,10 +89,10 @@ const LIST_MARKER_RULES = [
     pattern: new RegExp(`^(${CIRCLED_NUMBER_CLASS})(.*)$`, 'u'),
     toItem: (m) => ({ type: 'ordered', number: circledNumberToInteger(m[1]), content: m[2] }),
   },
-  // チェックリスト（Markdown）：- [ ] - [x]
+  // チェックリスト（Markdown）：- [ ] - [x] - [-] - [/] - [>] - [<] - [?]
   {
-    pattern: /^[-*+] \[([ xX])\](?: +(.*))?$/,
-    toItem: (m) => ({ type: 'task', checked: m[1] !== ' ', content: m[2] ?? '' }),
+    pattern: new RegExp(`^[-*+] \\[(${MARKDOWN_TASK_BOX_CLASS})\\](?: +(.*))?$`),
+    toItem: (m) => ({ type: 'task', taskState: taskStateFromMarkdownBox(m[1]), content: m[2] ?? '' }),
   },
   // 箇条書き（Markdown）：- * +
   { pattern: /^[-*+] +(.*)$/, toItem: (m) => ({ type: 'bullet', content: m[1] }) },
@@ -256,7 +262,7 @@ class MarkdownListState {
 
   /**
    * 項目をMarkdownの1行にする。
-   * @param {{ type: string, number?: number, checked?: boolean, content: string, indentWidth: number }} item
+   * @param {{ type: string, number?: number, taskState?: import('./task-states.js').TaskState, content: string, indentWidth: number }} item
    */
   renderItem(item) {
     const level = this.levelResolver.resolve(item.indentWidth);
@@ -268,7 +274,7 @@ class MarkdownListState {
 
     let body = item.content === '' ? '' : convertBodyText(item.content);
     if (item.type === 'task') {
-      const box = item.checked ? '[x]' : '[ ]';
+      const box = '[' + item.taskState.box + ']';
       // GFMでは、記号の後に中身がないとチェックボックスにならないため、空白の文字参照を置く
       body = box + ' ' + (body === '' ? EMPTY_TASK_CONTENT : body);
     }

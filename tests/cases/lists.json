@@ -42,6 +42,17 @@
     { "id": "task-empty", "description": "中身のないチェックリストの項目は、GFMでチェックボックスになるよう空白の文字参照を置く", "direction": "both", "markaki": "未）\n済）", "markdown": "- [ ] &nbsp;\n- [x] &nbsp;" },
     { "id": "task-empty-with-bullet", "description": "中身のない「・未）」も同じ", "direction": "toMarkdown", "markaki": "・未）", "markdown": "- [ ] &nbsp;" },
     { "id": "task-literal-nbsp", "description": "中身として書いた「&nbsp;」は、エスケープして中身のない項目と区別する", "direction": "both", "markaki": "未）&nbsp;", "markdown": "- [ ] \\&nbsp;" },
+    { "id": "task-states", "description": "未）済）に加え、止）続）リ）保）？）もチェックリスト。Markdownではバレットジャーナル風のチェックボックスにする", "direction": "both", "markaki": "未）牛乳を買う\n済）卵を買う\n止）パンを買う\n続）資料を作る\nリ）打ち合わせ\n保）引っ越し\n？）予算の確認", "markdown": "- [ ] 牛乳を買う\n- [x] 卵を買う\n- [-] パンを買う\n- [/] 資料を作る\n- [>] 打ち合わせ\n- [<] 引っ越し\n- [?] 予算の確認" },
+    { "id": "task-states-with-bullet", "description": "・止）・続）なども受け付ける", "direction": "toMarkdown", "markaki": "・止）a\n・続）b\n・リ）c\n・保）d\n・？）e", "markdown": "- [-] a\n- [/] b\n- [>] c\n- [<] d\n- [?] e" },
+    { "id": "task-question-halfwidth", "description": "半角の「?）」も要確認として受け付ける。出力は全角の「？）」", "direction": "toMarkdown", "markaki": "?）予算の確認\n・?）日程の確認", "markdown": "- [?] 予算の確認\n- [?] 日程の確認" },
+    { "id": "task-states-nested", "description": "新しい記号も、未）済）と同じ規則で入れ子にする", "direction": "both", "markaki": "続）資料を作る\n　　保）図を描く\n　　？）表の数字", "markdown": "- [/] 資料を作る\n  - [<] 図を描く\n  - [?] 表の数字" },
+    { "id": "task-states-empty", "description": "中身のない項目は、新しい記号でも空白の文字参照を置く", "direction": "both", "markaki": "止）\n続）\nリ）\n保）\n？）", "markdown": "- [-] &nbsp;\n- [/] &nbsp;\n- [>] &nbsp;\n- [<] &nbsp;\n- [?] &nbsp;" },
+    { "id": "task-states-literal-nbsp", "description": "中身として書いた「&nbsp;」は、新しい記号でもエスケープする", "direction": "both", "markaki": "続）&nbsp;", "markdown": "- [/] \\&nbsp;" },
+    { "id": "task-states-markdown-input", "description": "Markakiの入力として、Markdownの「- [-] 」「- [/] 」なども受け付ける", "direction": "toMarkdown", "markaki": "- [-] a\n- [/] b\n- [>] c\n- [<] d\n- [?] e", "markdown": "- [-] a\n- [/] b\n- [>] c\n- [<] d\n- [?] e" },
+    { "id": "task-unknown-box", "description": "対応表にないチェックボックス（[!] など）は、チェックリストにせず箇条書きの中身として文字のまま残す", "direction": "both", "markaki": "・[!] 急ぎ\n・[i] 情報", "markdown": "- [!] 急ぎ\n- [i] 情報" },
+    { "id": "task-box-literal-in-bullet", "description": "箇条書きの中身が「[>] 」などで始まるときは、チェックボックスにならないようエスケープする", "direction": "both", "markaki": "・[>] a\n・[?] b\n・[-] c", "markdown": "- \\[>] a\n- \\[?] b\n- \\[-] c" },
+    { "id": "task-states-literal-in-bullet", "description": "Markdownの箇条書きの中身が「続）」「?）」などで始まるときは、チェックリストにならないようコードで囲む", "direction": "toMarkaki", "markaki": "・`続）`a\n・`リ）`b\n・`?）`c\n・`？）`d", "markdown": "- 続）a\n- リ）b\n- ?）c\n- ？）d" },
+    { "id": "task-states-literal-paragraph", "description": "本文の行頭の「止）」「保）」「?）」も、コードで囲んで文字のまま残す", "direction": "toMarkaki", "markaki": "`止）`本文\n\n`保）`本文\n\n`?）`本文", "markdown": "止）本文\n\n保）本文\n\n?）本文" },
     { "id": "list-mixed-types", "description": "種類の違う項目の入れ子", "direction": "both", "markaki": "・持ち物\n　１）財布\n　　　未）小銭", "markdown": "- 持ち物\n  1. 財布\n     - [ ] 小銭" }
   ]
 }
