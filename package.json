@@ -1,6 +1,6 @@
 {
   "name": "markaki",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Markaki（マーク書き）とMarkdownの相互変換ライブラリ",
   "type": "module",

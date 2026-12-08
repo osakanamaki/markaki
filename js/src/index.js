@@ -4,15 +4,17 @@
  * - toMarkdown(markakiText, options) : Markaki → Markdown
  * - toMarkaki(markdownText, options) : Markdown → Markaki
  *
+ * 文書の先頭の front matter（YAML・TOML）は、両方向とも一字も変えずに出力する。
  * options.onWarning を渡すと、変換中の警告を { code, line, message } の形で受け取れる。
  */
 
+import { convertKeepingFrontMatter } from './front-matter.js';
 import { markakiToMarkdown } from './markaki-to-markdown.js';
 import { markdownToMarkaki } from './markdown-to-markaki.js';
 
 // package.json の version と同じ値にする（js/test/version.test.js で確かめる）。
 // ブラウザでもそのまま読み込めるよう、package.json を読まずに直接書く。
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 
 /**
  * @typedef {object} Warning
@@ -33,7 +35,7 @@ export const VERSION = '0.1.1';
  * @returns {string}
  */
 export function toMarkdown(markakiText, options = {}) {
-  return markakiToMarkdown(markakiText, options);
+  return convertKeepingFrontMatter(markakiText, options, markakiToMarkdown);
 }
 
 /**
@@ -43,5 +45,5 @@ export function toMarkdown(markakiText, options = {}) {
  * @returns {string}
  */
 export function toMarkaki(markdownText, options = {}) {
-  return markdownToMarkaki(markdownText, options);
+  return convertKeepingFrontMatter(markdownText, options, markdownToMarkaki);
 }

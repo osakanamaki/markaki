@@ -24,6 +24,10 @@ export const CHEATSHEET_ENTRIES = [
   { label: '箇条書き', markaki: '・財布\n・エコバッグ\n　・大きいもの' },
   { label: '番号付きリスト', markaki: '１）スーパーへ行く\n２）特売を確認する' },
   { label: 'チェックリスト', markaki: '未）牛乳を買う\n済）卵を買う' },
+  {
+    label: 'チェックリスト（状態）',
+    markaki: '止）パンを買う\n続）献立を考える\nリ）まとめ買い\n保）冷凍庫の整理\n？）特売の日',
+  },
   { label: '引用', markaki: '＞店長いわく\n＞＞今週は野菜が安い' },
   { label: '区切り線', markaki: '＝'.repeat(24) },
   { label: '脚注', markaki: 'ポイントカードを忘れずに（※１）。\n\n※１）レジで提示すると５％引き。' },

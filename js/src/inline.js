@@ -7,6 +7,7 @@ import {
   isPunctuation,
   isWhitespace,
 } from './chars.js';
+import { MARKDOWN_TASK_BOX_CLASS } from './task-states.js';
 
 // ---------------------------------------------------------------------------
 // 退避（変換してはいけない部分を一時的に記号に置き換える）
@@ -208,8 +209,8 @@ export function escapeMarkdownLineStart(text) {
     { pattern: /^(=+|-+) *$/, replace: (r) => '\\' + r },
     // チルダのコードブロック
     { pattern: /^~{3,}/, replace: (r) => '\\' + r },
-    // チェックボックス
-    { pattern: /^\[[ xX]\]( |$)/, replace: (r) => '\\' + r },
+    // チェックボックス（[ ] [x] [-] [/] [>] [<] [?]）
+    { pattern: new RegExp(`^\\[${MARKDOWN_TASK_BOX_CLASS}\\]( |$)`), replace: (r) => '\\' + r },
     // リンク参照の定義（[foo]: url）。定義になると表示から消える
     { pattern: /^\[[^\]]*\]:/, replace: (r) => '\\' + r },
   ];
@@ -268,6 +269,11 @@ class LiteralSymbols {
      * @type {Map<string, string>}
      */
     this.symbolByMarker = new Map();
+    /**
+     * インラインコードの目印と、そのコードの中身。
+     * @type {Map<string, string>}
+     */
+    this.codeContentByMarker = new Map();
   }
 
   /** 記号を1つ退避して、その目印を返す。 */
@@ -278,7 +284,21 @@ class LiteralSymbols {
   }
 
   /**
+   * インラインコードを1つ退避して、その目印を返す。
+   * 記号と隣り合ったときに1つのコードにまとめられるよう、コードの中身も覚えておく。
+   * @param {string} codeSpan インラインコードの全体（区切りの「`」を含む）
+   * @param {string} content  区切りの間の文字列
+   */
+  storeCodeSpan(codeSpan, content) {
+    const marker = this.tokens.store(codeSpan);
+    this.codeContentByMarker.set(marker, codeSpanContent(content));
+    return marker;
+  }
+
+  /**
    * 記号の目印をコードにする。隣り合う記号の目印は、1つのコードにまとめる。
+   * 記号と隣り合うインラインコードも、中身を取り出して同じコードにまとめる
+   * （別々に並べると「`a``【`」のように「`」がつながって崩れるため）。
    * @param {string} text
    */
   wrapInCode(text) {
@@ -286,26 +306,81 @@ class LiteralSymbols {
     return text.replace(markerRunPattern, (run) => {
       const markers = run.match(PLACEHOLDER_PATTERN);
       let output = '';
-      let adjacentSymbols = '';
+      /**
+       * 隣り合う記号とインラインコード（まだ出力していないもの）。
+       * @type {{ marker: string, text: string, isSymbol: boolean }[]}
+       */
+      let adjacentParts = [];
+      const flush = () => {
+        output += this.joinIntoCode(adjacentParts);
+        adjacentParts = [];
+      };
       for (const marker of markers) {
         const symbol = this.symbolByMarker.get(marker);
         if (symbol !== undefined) {
-          adjacentSymbols += symbol;
+          adjacentParts.push({ marker, text: symbol, isSymbol: true });
           continue;
         }
-        // 記号ではない目印（インラインコードなど）は、そのまま残す
-        if (adjacentSymbols !== '') {
-          output += this.tokens.store('`' + adjacentSymbols + '`');
-          adjacentSymbols = '';
+        const codeContent = this.codeContentByMarker.get(marker);
+        if (codeContent !== undefined) {
+          adjacentParts.push({ marker, text: codeContent, isSymbol: false });
+          continue;
         }
+        // 記号でもインラインコードでもない目印（リンクなど）は、そのまま残す
+        flush();
         output += marker;
       }
-      if (adjacentSymbols !== '') {
-        output += this.tokens.store('`' + adjacentSymbols + '`');
-      }
+      flush();
       return output;
     });
   }
+
+  /**
+   * 隣り合う記号とインラインコードを、1つのコードにする。
+   * 記号が1つもなければ、インラインコードは元のまま残す。
+   * @param {{ marker: string, text: string, isSymbol: boolean }[]} parts
+   */
+  joinIntoCode(parts) {
+    const hasSymbol = parts.some((part) => part.isSymbol);
+    if (!hasSymbol) {
+      return parts.map((part) => part.marker).join('');
+    }
+    const content = parts.map((part) => part.text).join('');
+    return this.tokens.store(buildCodeSpan(content));
+  }
+}
+
+/**
+ * インラインコードの区切りの間の文字列から、表示される中身を取り出す。
+ * 両端が半角スペースで、スペースだけではないときは、両端のスペースを1つずつ取り除く（CommonMarkの規則）。
+ * @param {string} content
+ */
+function codeSpanContent(content) {
+  const isPadded = content.length >= 2 && content.startsWith(' ') && content.endsWith(' ');
+  const isOnlySpaces = /^ +$/.test(content);
+  if (isPadded && !isOnlySpaces) {
+    return content.slice(1, -1);
+  }
+  return content;
+}
+
+/**
+ * 中身をそのまま表示するインラインコードを作る。
+ * 区切りの「`」は、中身にある「`」の最も長い連続より1つ多くする。
+ * 中身が「`」で始まる・終わるときや、両端が半角スペースのときは、区切りとの間に半角スペースを入れる。
+ * @param {string} content
+ */
+function buildCodeSpan(content) {
+  const backtickRuns = content.match(/`+/g) ?? [];
+  let longestRun = 0;
+  for (const backtickRun of backtickRuns) {
+    longestRun = Math.max(longestRun, backtickRun.length);
+  }
+  const fence = '`'.repeat(longestRun + 1);
+  const touchesBacktick = content.startsWith('`') || content.endsWith('`');
+  const isPadded = content.startsWith(' ') && content.endsWith(' ') && !/^ +$/.test(content);
+  const padding = touchesBacktick || isPadded ? ' ' : '';
+  return fence + padding + content + padding + fence;
 }
 
 /**
@@ -376,11 +451,17 @@ function protectLiteralMarkdownSyntax(text, literalSymbols) {
  */
 export function convertInlineToMarkaki(text) {
   const tokens = new ProtectedTokens();
-  let result = tokens.protect(text, [CODE_SPAN_PATTERN, LINK_PATTERN, BARE_URL_PATTERN]);
+  const literalSymbols = new LiteralSymbols(tokens);
+  // インラインコードは、記号と隣り合ったときにまとめられるよう、中身を覚えて退避する
+  let result = tokens.protect(text, []);
+  result = result.replace(CODE_SPAN_PATTERN, (codeSpan, fence, content) =>
+    literalSymbols.storeCodeSpan(codeSpan, content),
+  );
+  result = result.replace(LINK_PATTERN, (link) => tokens.store(link));
+  result = result.replace(BARE_URL_PATTERN, (url) => tokens.store(url));
 
   // 文字のまま書かれたMarkakiの記号は、Markakiでは記法になってしまう。
   // Markakiにはエスケープがないため、コードで囲んで文字のまま残す（spec 変換方針2）
-  const literalSymbols = new LiteralSymbols(tokens);
   result = protectLiteralBracketPairs(result, literalSymbols, '【', '】');
   result = protectLiteralBracketPairs(result, literalSymbols, '『', '』');
   result = result.replace(MARKAKI_FOOTNOTE_REFERENCE_PATTERN, (reference) => literalSymbols.store(reference));
