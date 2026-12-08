@@ -14,6 +14,7 @@ import {
 } from './chars.js';
 import { isFenceClosing, parseFenceOpening } from './fence.js';
 import { CODE_SPAN_PATTERN, convertInlineToMarkaki } from './inline.js';
+import { MARKAKI_TASK_CHARACTER_CLASS, MARKDOWN_TASK_BOX_CLASS, taskStateFromMarkdownBox } from './task-states.js';
 
 // ---------------------------------------------------------------------------
 // 行の判定に使うパターン
@@ -26,7 +27,10 @@ const FOOTNOTE_PATTERN = /^\[\^([^\]\s]+)\]:[ \t]?(.*)$/;
 const QUOTE_PATTERN = /^ {0,3}>/;
 // 記号の前の字下げには、半角スペースとタブ（幅4）を使える
 const LIST_ITEM_PATTERN = /^([ \t]*)([-*+]|\d{1,9}[.)])( +|$)(.*)$/;
-const TASK_PATTERN = /^\[([ xX])\](?: +(.*))?$/;
+// チェックボックス（[ ] [x] [-] [/] [>] [<] [?]）。ほかの文字（[!] など）はチェックリストにせず、文字のまま残す
+const TASK_PATTERN = new RegExp(`^\\[(${MARKDOWN_TASK_BOX_CLASS})\\](?: +(.*))?$`);
+/** 行頭にあるとMarkakiのチェックリストとして読まれる記号（未） 済） ？） ?） など）。 */
+const MARKAKI_TASK_MARKER_PATTERN = new RegExp(`^${MARKAKI_TASK_CHARACTER_CLASS}）`);
 const TABLE_DELIMITER_PATTERN = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
 /** Setext見出しの下線（段落の直後の = や - だけの行）。 */
 const SETEXT_UNDERLINE_PATTERN = /^ {0,3}(?:=+|-+)[ \t]*$/;
@@ -376,7 +380,7 @@ class MarkakiListState {
     const isBullet = /^[-*+]$/.test(marker);
     const task = isBullet ? TASK_PATTERN.exec(rest) : null;
     if (task) {
-      markakiMarker = task[1] === ' ' ? '未）' : '済）';
+      markakiMarker = taskStateFromMarkdownBox(task[1]).markaki;
       content = task[2] ?? '';
       // 中身のないチェックリストの項目に置いた空白の文字参照（Markaki → Markdown の出力）は、中身なしに戻す
       if (content === EMPTY_TASK_CONTENT) {
@@ -393,10 +397,10 @@ class MarkakiListState {
       markdownContentColumn,
       markakiContentPosition: markakiIndent + markakiMarker.length,
     });
-    // 箇条書きの中身が「未）」「済）」で始まると、チェックリストとして読まれてしまうため、コードで囲む
+    // 箇条書きの中身が「未）」「続）」などで始まると、チェックリストとして読まれてしまうため、コードで囲む
     let body = convertBodyText(content, isContinued);
     if (markakiMarker === '・') {
-      body = body.replace(/^(?:未|済)）/, (symbols) => '`' + symbols + '`');
+      body = body.replace(MARKAKI_TASK_MARKER_PATTERN, (symbols) => '`' + symbols + '`');
     }
     return FULLWIDTH_SPACE.repeat(markakiIndent) + markakiMarker + body;
   }
@@ -416,8 +420,8 @@ const MARKAKI_LINE_START_PATTERNS = [
   // 引用（＞ と、半角の「> 」）
   /^＞+/,
   /^>(?=[ >＞]|$)/,
-  // チェックリスト（未） 済） ・未））
-  /^・?(?:未|済)）/,
+  // チェックリスト（未） 続） ？） ・未） など）
+  new RegExp(`^・?${MARKAKI_TASK_CHARACTER_CLASS}）`),
   // 箇条書き（・）
   /^・/,
   // 番号付きリスト（１） 1） １． ①）。

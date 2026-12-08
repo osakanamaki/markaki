@@ -7,6 +7,7 @@ import {
   isPunctuation,
   isWhitespace,
 } from './chars.js';
+import { MARKDOWN_TASK_BOX_CLASS } from './task-states.js';
 
 // ---------------------------------------------------------------------------
 // 退避（変換してはいけない部分を一時的に記号に置き換える）
@@ -208,8 +209,8 @@ export function escapeMarkdownLineStart(text) {
     { pattern: /^(=+|-+) *$/, replace: (r) => '\\' + r },
     // チルダのコードブロック
     { pattern: /^~{3,}/, replace: (r) => '\\' + r },
-    // チェックボックス
-    { pattern: /^\[[ xX]\]( |$)/, replace: (r) => '\\' + r },
+    // チェックボックス（[ ] [x] [-] [/] [>] [<] [?]）
+    { pattern: new RegExp(`^\\[${MARKDOWN_TASK_BOX_CLASS}\\]( |$)`), replace: (r) => '\\' + r },
     // リンク参照の定義（[foo]: url）。定義になると表示から消える
     { pattern: /^\[[^\]]*\]:/, replace: (r) => '\\' + r },
   ];
