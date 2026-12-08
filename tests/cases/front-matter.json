@@ -1,0 +1,17 @@
+{
+  "title": "front matter",
+  "cases": [
+    { "id": "front-matter-yaml", "description": "先頭の「---」から次の「---」までは front matter として、一字も変えずに出力する（リスト・コメントも変換しない）", "direction": "both", "markaki": "---\ntitle: 定例\ntags:\n  - a\n  - b\n# comment\n---\n\n■見出し", "markdown": "---\ntitle: 定例\ntags:\n  - a\n  - b\n# comment\n---\n\n# 見出し" },
+    { "id": "front-matter-yaml-blank-line", "description": "front matter の中の空行もそのまま残す", "direction": "both", "markaki": "---\ntitle: 定例\n\nauthor: 山田\n---\n本文", "markdown": "---\ntitle: 定例\n\nauthor: 山田\n---\n本文" },
+    { "id": "front-matter-yaml-document-end", "description": "YAMLでは「...」でも閉じられる", "direction": "both", "markaki": "---\ntitle: 定例\n...\n\n■見出し", "markdown": "---\ntitle: 定例\n...\n\n# 見出し" },
+    { "id": "front-matter-toml", "description": "「+++」で囲んだTOMLの front matter", "direction": "both", "markaki": "+++\ntitle = \"定例\"\ntags = [\"a\", \"b\"]\n+++\n\n■見出し", "markdown": "+++\ntitle = \"定例\"\ntags = [\"a\", \"b\"]\n+++\n\n# 見出し" },
+    { "id": "front-matter-toml-not-closed-by-dashes", "description": "TOMLは「---」では閉じない（閉じる行がないので front matter にならない）", "direction": "toMarkdown", "markaki": "+++\ntitle = \"定例\"\n---", "markdown": "+++  \ntitle = \"定例\"\n\n---" },
+    { "id": "front-matter-only", "description": "front matter だけの文書", "direction": "both", "markaki": "---\ntitle: 定例\n---", "markdown": "---\ntitle: 定例\n---" },
+    { "id": "front-matter-followed-by-list", "description": "front matter の直後から本文を変換する", "direction": "both", "markaki": "---\ntitle: 定例\n---\n・りんご\n　・みかん", "markdown": "---\ntitle: 定例\n---\n- りんご\n  - みかん" },
+    { "id": "front-matter-not-closed", "description": "閉じる行がないときは front matter とみなさず、「---」は区切り線になる", "direction": "toMarkaki", "markaki": "＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝\ntitle: 定例\n\n■見出し", "markdown": "---\ntitle: 定例\n\n# 見出し" },
+    { "id": "front-matter-not-at-start", "description": "先頭ではない「---」は区切り線のまま", "direction": "toMarkaki", "markaki": "本文\n\n＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝\na\n\n＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝", "markdown": "本文\n\n---\na\n\n---" },
+    { "id": "front-matter-after-blank-line", "description": "先頭に空行があるときは front matter とみなさない", "direction": "toMarkaki", "markaki": "＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝\ntitle: 定例\n\n＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝", "markdown": "\n---\ntitle: 定例\n\n---" },
+    { "id": "front-matter-with-bom", "description": "先頭のBOMは無視して front matter とみなす", "direction": "toMarkdown", "markaki": "﻿---\ntitle: 定例\n---\n■見出し", "markdown": "---\ntitle: 定例\n---\n# 見出し" },
+    { "id": "front-matter-warning-line", "description": "本文の警告の行番号は、front matter を含めた元の行で数える", "direction": "toMarkdown", "markaki": "---\ntitle: 定例\n---\n・a\n\t・b", "markdown": "---\ntitle: 定例\n---\n- a\n  - b", "warnings": [{ "code": "tab-indent", "line": 5 }] }
+  ]
+}
