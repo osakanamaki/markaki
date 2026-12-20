@@ -5,10 +5,7 @@
 //
 // 行の読み方は変換器から受け取る（document.js）。ルールはカテゴリごとのファイル（rules/）に置く。
 
-import { splitLines } from '../chars.js';
-import { convertKeepingFrontMatter, findFrontMatterEnd } from '../front-matter.js';
-import { markakiToMarkdown } from '../markaki-to-markdown.js';
-import { markdownToMarkaki } from '../markdown-to-markaki.js';
+import { joinLines, splitLines } from '../chars.js';
 import { readFrontMatterSettings, resolveSeverities, validateSettings } from './config.js';
 import { parseDocument } from './document.js';
 import { CANONICAL_RULES } from './rules/canonical.js';
@@ -18,8 +15,8 @@ import { SYNTAX_RULES } from './rules/syntax.js';
 /** すべてのルール。カテゴリの順に並べる。 */
 export const RULES = [...SYNTAX_RULES, ...MARKDOWN_RULES, ...CANONICAL_RULES];
 
-/** 往復変換で直すカテゴリ。 */
-const ROUND_TRIP_CATEGORIES = ['markdown', 'canonical'];
+/** fix() が直しては検査し直すのを繰り返す回数の上限（直すたびに直せるものは減るので、普通は数回で終わる）。 */
+const MAX_FIX_PASSES = 10;
 
 const RULE_NAMES = new Set(RULES.map((rule) => rule.name));
 
@@ -39,7 +36,7 @@ const RULE_NAMES = new Set(RULES.map((rule) => rule.name));
  * @property {number} line   行番号（1始まり）
  * @property {number} column 桁（1始まり、コードポイント単位）
  * @property {string} message どう解釈されるかと、正しい書き方
- * @property {boolean} fixable fix() で直せるか
+ * @property {boolean} fixable fix() で直せるか（直し方を持つか）
  */
 
 /**
@@ -77,51 +74,90 @@ export function lint(text, options = {}) {
 
 /**
  * 直せるものを直す（spec「リンター」の「自動修正」）。
- * - markdown と canonical は、往復変換（Markaki → Markdown → Markaki）で直す。
+ * - 有効なルールの検査結果のうち、直し方を持つものだけを直す。off のルールの対象や、指摘していない箇所は変えない。
+ * - 直し方は、その行の記号・字下げなど、指摘した箇所だけを書き換える。直したら検査し直し、直せるものがなくなるまで繰り返す
+ *   （記号を書き換えると、ほかのルールの判定が変わることがあるため）。
  * - syntax の検査結果が1つでもあれば、書いた人の意図が分からないので、何も変えない。
  * @param {string} text Markakiの文章
  * @param {LintOptions} [options]
  * @returns {FixResult}
  */
 export function fix(text, options = {}) {
-  const before = runLint(text, options);
-  const hasSyntaxProblem = before.result.diagnostics.some((diagnostic) => diagnostic.category === 'syntax');
+  let current = runLint(text, options);
+  const hasSyntaxProblem = current.result.diagnostics.some((diagnostic) => diagnostic.category === 'syntax');
   if (hasSyntaxProblem) {
-    return { text, fixed: false, ...before.result };
+    return { text, fixed: false, ...current.result };
   }
 
   let fixedText = text;
-  const usesRoundTrip = RULES.some((rule) => ROUND_TRIP_CATEGORIES.includes(rule.category) && before.severities.get(rule.name) !== 'off');
-  if (usesRoundTrip) {
-    fixedText = roundTrip(fixedText);
+  for (let pass = 0; pass < MAX_FIX_PASSES; pass++) {
+    const edits = current.problems.filter((problem) => problem.fix !== undefined);
+    if (edits.length === 0) {
+      break;
+    }
+    const nextText = applyFixes(fixedText, edits);
+    if (nextText === fixedText) {
+      break;
+    }
+    fixedText = nextText;
+    current = runLint(fixedText, options);
   }
-
-  const after = runLint(fixedText, options);
-  return { text: fixedText, fixed: fixedText !== text, ...after.result };
+  return { text: fixedText, fixed: fixedText !== text, ...current.result };
 }
 
 /**
- * Markaki → Markdown → Markaki の往復変換。変換器は出力を一通りの書き方にそろえるので、これで正規形になる。
- * front matter は変えない（toMarkdown・toMarkaki と同じ）。
- *
- * 元の文書に front matter がないときは、戻すときも front matter の判定をしない。
- * 「---」で始まる文書は、Markdownにすると区切り線が2本とも「---」になり、戻すときに front matter と読まれてしまうため。
+ * 直し方を文章に当てる。
+ * 同じ行の中で範囲が重なる直し方は、先のものだけを当てる（残りは検査し直した後の回で直す）。
  * @param {string} text
+ * @param {{ line: number, fix: { start: number, end: number, text: string } | { deleteLine: true } }[]} problems
+ * @returns {string}
  */
-function roundTrip(text) {
-  const hasFrontMatter = findFrontMatterEnd(splitLines(text).lines) !== null;
-  if (!hasFrontMatter) {
-    return markdownToMarkaki(markakiToMarkdown(text, {}), {});
+function applyFixes(text, problems) {
+  const { lines, endsWithNewline } = splitLines(text);
+
+  // 行ごとに、範囲の書き換えをまとめる
+  const replacementsByLine = new Map();
+  const deletedLines = new Set();
+  for (const problem of problems) {
+    if (problem.fix.deleteLine) {
+      deletedLines.add(problem.line);
+      continue;
+    }
+    if (!replacementsByLine.has(problem.line)) {
+      replacementsByLine.set(problem.line, []);
+    }
+    replacementsByLine.get(problem.line).push(problem.fix);
   }
-  const markdown = convertKeepingFrontMatter(text, {}, markakiToMarkdown);
-  return convertKeepingFrontMatter(markdown, {}, markdownToMarkaki);
+
+  for (const [lineNumber, replacements] of replacementsByLine) {
+    if (deletedLines.has(lineNumber)) {
+      continue;
+    }
+    // 重ならないものだけを選び、後ろから当てる（前を書き換えても、後ろの位置がずれないように）
+    const chosen = [];
+    for (const replacement of replacements) {
+      const overlaps = chosen.some((other) => replacement.start < other.end && other.start < replacement.end);
+      if (!overlaps) {
+        chosen.push(replacement);
+      }
+    }
+    chosen.sort((a, b) => b.start - a.start);
+    let line = lines[lineNumber - 1];
+    for (const replacement of chosen) {
+      line = line.slice(0, replacement.start) + replacement.text + line.slice(replacement.end);
+    }
+    lines[lineNumber - 1] = line;
+  }
+
+  const keptLines = lines.filter((_, index) => !deletedLines.has(index + 1));
+  return joinLines(keptLines, endsWithNewline);
 }
 
 /**
- * 検査の本体。fix() が深刻度を使うため、検査結果と一緒に返す。
+ * 検査の本体。fix() が直し方を使うため、検査結果と一緒に、直し方を含む問題の一覧も返す。
  * @param {string} text
  * @param {LintOptions} options
- * @returns {{ result: LintResult, severities: Map<string, string> }}
+ * @returns {{ result: LintResult, problems: { line: number, fix?: object }[] }}
  */
 function runLint(text, options) {
   const argumentSettings = { preset: options.preset, categories: options.categories, rules: options.rules };
@@ -134,13 +170,16 @@ function runLint(text, options) {
   const layers = applied ? [argumentSettings, frontMatter.settings] : [argumentSettings];
   const severities = resolveSeverities(RULES, layers);
 
+  // off のルールは検査しないので、その直し方も集まらない（fix() は有効なルールの対象だけを直す）
   const diagnostics = [];
+  const problems = [];
   for (const rule of RULES) {
     const severity = severities.get(rule.name);
     if (severity === 'off') {
       continue;
     }
     rule.check(document, (problem) => {
+      problems.push(problem);
       diagnostics.push({
         rule: rule.name,
         category: rule.category,
@@ -148,7 +187,7 @@ function runLint(text, options) {
         line: problem.line,
         column: problem.column,
         message: problem.message,
-        fixable: rule.fixable,
+        fixable: problem.fix !== undefined,
       });
     });
   }
@@ -163,7 +202,7 @@ function runLint(text, options) {
       invalid: frontMatter.invalid,
     },
   };
-  return { result, severities };
+  return { result, problems };
 }
 
 /** 検査結果を、行・桁・ルール名の順に並べる。 */
