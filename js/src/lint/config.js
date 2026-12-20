@@ -22,6 +22,17 @@ const FRONT_MATTER_SETTING_PATTERN = /^markaki-lint\.([a-z0-9-]+)[ \t]*[:=][ \t]
 const FRONT_MATTER_PREFIX = 'markaki-lint.';
 
 /**
+ * リンターの設定（引数）の誤り。呼び出し側の誤りなので、例外として投げる。
+ * リンターの中の不具合（TypeError など）と区別できるよう、専用の型にする（CLI は、これだけを「使い方の誤り」として扱う）。
+ */
+export class LintConfigError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'LintConfigError';
+  }
+}
+
+/**
  * @typedef {object} LintSettings
  * @property {string} [preset]
  * @property {Record<string, string>} [categories] カテゴリ名 → 深刻度
@@ -35,17 +46,17 @@ const FRONT_MATTER_PREFIX = 'markaki-lint.';
  */
 export function validateSettings(settings, ruleNames) {
   if (settings.preset !== undefined && !Object.hasOwn(PRESETS, settings.preset)) {
-    throw new TypeError(`知らないプリセットです：${settings.preset}（${Object.keys(PRESETS).join('、')} のどれか）`);
+    throw new LintConfigError(`知らないプリセットです：${settings.preset}（${Object.keys(PRESETS).join('、')} のどれか）`);
   }
   for (const [name, severity] of Object.entries(settings.categories ?? {})) {
     if (!CATEGORIES.includes(name)) {
-      throw new TypeError(`知らないカテゴリです：${name}`);
+      throw new LintConfigError(`知らないカテゴリです：${name}`);
     }
     assertSeverity(name, severity);
   }
   for (const [name, severity] of Object.entries(settings.rules ?? {})) {
     if (!ruleNames.has(name)) {
-      throw new TypeError(`知らないルールです：${name}`);
+      throw new LintConfigError(`知らないルールです：${name}`);
     }
     assertSeverity(name, severity);
   }
@@ -53,7 +64,7 @@ export function validateSettings(settings, ruleNames) {
 
 function assertSeverity(name, severity) {
   if (!SEVERITIES.includes(severity)) {
-    throw new TypeError(`${name} の深刻度が不正です：${severity}（${SEVERITIES.join('、')} のどれか）`);
+    throw new LintConfigError(`${name} の深刻度が不正です：${severity}（${SEVERITIES.join('、')} のどれか）`);
   }
 }
 

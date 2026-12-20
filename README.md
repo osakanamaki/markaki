@@ -42,6 +42,18 @@ Markaki（マーク書き）は、全角記号で書く日本語向けの表記�
 ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 ```
 
+## リンター
+
+Markakiの文章を検査し、Markdownの記号や全角・半角の混在など、意図と違って解釈される書き方を指摘します。AIに書かせた文章の確認にも使えます（Node.js 22 以降）。
+
+```sh
+npx github:osakanamaki/markaki lint 文書.kaki.txt
+npx github:osakanamaki/markaki lint --preset strict --format json < 文書.kaki.txt
+npx github:osakanamaki/markaki lint --fix 文書.kaki.txt
+```
+
+ルールと設定は[仕様書の「リンター」](docs/spec.md#リンター)を参照してください。
+
 ## ライセンス: MIT
 
 日本語文化発展に寄与することを望みます。
