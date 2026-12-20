@@ -44,6 +44,7 @@
     { "id": "footnote-valid", "description": "参照と内容が対応していれば指摘しない（全角・半角の数字、Markdownの書き方）", "markaki": "本文（※１）と（※2）と[^x]\n\n※1）a\n※２）b\n[^x]: c", "diagnostics": [] },
     { "id": "ambiguous-indent-item", "description": "直前の項目より半角スペース1つ分だけ深い項目", "markaki": "・a\n ・b", "diagnostics": [{ "rule": "ambiguous-indent", "severity": "error", "line": 2, "column": 1 }] },
     { "id": "ambiguous-indent-paragraph", "description": "リストの直後の浅い字下げの行", "markaki": "・a\n b", "diagnostics": [{ "rule": "ambiguous-indent", "severity": "error", "line": 2, "column": 1 }] },
-    { "id": "ambiguous-indent-valid", "description": "入れ子や項目の続きは指摘しない", "markaki": "・a\n　・b\n　　続き", "diagnostics": [] }
+    { "id": "ambiguous-indent-code", "description": "リストの直後の浅い字下げのコードブロック", "markaki": "・a\n ```\n code\n ```", "diagnostics": [{ "rule": "ambiguous-indent", "severity": "error", "line": 2, "column": 1 }] },
+    { "id": "ambiguous-indent-valid", "description": "入れ子や項目の続きは指摘しない", "markaki": "・a\n　・b\n　　続き\n　　```\n　　code\n　　```\n```\ncode\n```", "diagnostics": [] }
   ]
 }

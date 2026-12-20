@@ -164,6 +164,9 @@ const indentStyle = canonicalRule('indent-style', (document, report) => {
       reportIfNotCanonical(info, expectedWidth, '項目', report);
     } else if (info.kind === 'list-continuation') {
       reportIfNotCanonical(info, contentPositions[contentPositions.length - 1], '項目の続きの行', report);
+    } else if (info.kind === 'code' && info.isInListItem && info.text !== info.indent) {
+      // 項目の字下げだけを直すと、コードブロックが項目の外に出てしまうので、コードの行も一緒にそろえる（コードの中身の字下げは変えない）
+      reportIfNotCanonical(info, contentPositions[contentPositions.length - 1], '項目の中のコードブロックの行', report);
     } else if (info.kind === 'footnote-continuation') {
       reportIfNotCanonical(info, 1, '脚注の続きの行', report);
     }

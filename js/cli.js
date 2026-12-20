@@ -9,6 +9,7 @@
 // 引数は node:util の parseArgs で読む（実行時の依存パッケージは持たない）。
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { isatty } from 'node:tty';
 import { parseArgs } from 'node:util';
 import { LintConfigError, fix, lint } from './src/index.js';
@@ -84,7 +85,7 @@ async function runCommand(args, io) {
     options.preset = values.preset;
   }
 
-  const inputs = files.length === 0 ? [{ name: '<stdin>', text: await io.readStdin(), isStdin: true }] : files.map(readInputFile);
+  const inputs = files.length === 0 ? [{ name: '<stdin>', text: await io.readStdin(), isStdin: true }] : uniqueFiles(files).map(readInputFile);
   // すべての入力を検査し終えてから、まとめて書き込む（途中の入力で失敗したときに、一部のファイルだけが書き換わらないように）
   const reports = inputs.map((input) => checkInput(input, options, values.fix));
   writeFixedFiles(reports.filter((report) => report.fixed && !report.isStdin));
@@ -102,6 +103,22 @@ async function runCommand(args, io) {
 
   const hasError = reports.some((report) => report.diagnostics.some((diagnostic) => diagnostic.severity === 'error'));
   return hasError ? EXIT_LINT_ERROR : EXIT_OK;
+}
+
+/**
+ * 同じファイルの重複を除く（「a.txt」と「./a.txt」のような別の書き方も、同じファイルとして扱う）。名前は先に指定したほうを使う。
+ * @param {string[]} files
+ * @returns {string[]}
+ */
+function uniqueFiles(files) {
+  const nameByPath = new Map();
+  for (const name of files) {
+    const path = resolve(name);
+    if (!nameByPath.has(path)) {
+      nameByPath.set(path, name);
+    }
+  }
+  return [...nameByPath.values()];
 }
 
 /** ファイルを読む。読めなければ UsageError にする。 */

@@ -456,13 +456,14 @@ const ambiguousIndent = {
           message: '直前の項目より半角スペース1つ分だけ深い字下げは、入れ子にならず、直前の項目と同じ階層になります。入れ子にするなら全角スペースで親の本文の位置まで字下げし、同じ階層ならそろえてください。',
         });
       }
-      if (info.kind === 'paragraph' && info.previousIndentWidth !== null) {
+      if ((info.kind === 'paragraph' || info.kind === 'code') && info.previousIndentWidth !== null) {
         const width = measureIndentWidth(info.indent);
         if (width > 0 && width < info.previousIndentWidth + 2) {
+          const outside = info.kind === 'code' ? 'リストの外のコードブロック' : 'リストの外の本文';
           report({
             line: info.line,
             column: 1,
-            message: 'リストの直後の浅い字下げは、項目の続きの行にならず、リストの外の本文になります。項目の続きにするなら全角スペースで項目の本文の位置まで字下げし、リストの外にするなら字下げをなくしてください。',
+            message: `リストの直後の浅い字下げは、項目の続きの行にならず、${outside}になります。項目の続きにするなら全角スペースで項目の本文の位置まで字下げし、リストの外にするなら字下げをなくしてください。`,
           });
         }
       }

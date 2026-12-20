@@ -134,7 +134,7 @@ test('fix() は検査結果がなければ、文章を1字も変えない', () =
 });
 
 // 変換器の共通テストスイートの Markaki の文章（入力として受け付ける書き方を多く含む）で、fix() の性質を確かめる。
-// - markdown と canonical の指摘が残らない（検出と直し方がずれていない）
+// - markdown と canonical の指摘が残らず、syntax の指摘が新しく出ない（検出と直し方がずれていない、繰り返しの上限に達しない）
 // - Markdownに変換した結果が変わらない（直しても意味が変わらない）
 // - もう一度 fix() しても変わらない（冪等）
 // ja-text は本文の字を変える（意味の変わる直し方を含む）ため、ここでは off にする。
@@ -155,7 +155,7 @@ test('fix() は指摘を残さず、意味を変えず、冪等である（tests
         fixedCount += 1;
       }
       const label = `${testCase.id}: ${JSON.stringify(result.text)}`;
-      const remaining = result.diagnostics.filter((diagnostic) => ['markdown', 'canonical'].includes(diagnostic.category));
+      const remaining = result.diagnostics.filter((diagnostic) => ['syntax', 'markdown', 'canonical'].includes(diagnostic.category));
       assert.deepEqual(remaining.map((diagnostic) => `${diagnostic.rule}@${diagnostic.line}`), [], label);
       assert.equal(toMarkdown(result.text), toMarkdown(testCase.markaki), label);
       assert.equal(fix(result.text, options).text, result.text, label);

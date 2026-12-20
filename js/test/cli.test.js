@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -173,10 +173,20 @@ test('--fix で書き込めないファイルは、内部エラーではなく�
 });
 
 test('ファイルを複数渡せる', () => {
+  withTempFile('(1)あ\n', (firstPath) => {
+    withTempFile('(1)い\n', (secondPath) => {
+      const result = runCli(['lint', firstPath, secondPath]);
+      assert.equal(result.code, 1);
+      assert.equal(result.stdout.match(/halfwidth-paren-number/g).length, 2);
+    });
+  });
+});
+
+test('同じファイルを重ねて渡しても、1回だけ検査する（書き方の違うパスも同じファイルとみなす）', () => {
   withTempFile('(1)あ\n', (filePath) => {
-    const result = runCli(['lint', filePath, filePath]);
-    assert.equal(result.code, 1);
-    assert.equal(result.stdout.match(/halfwidth-paren-number/g).length, 2);
+    const samePath = join(dirname(filePath), '.') + sep + '.' + sep + basename(filePath);
+    const result = runCli(['lint', filePath, filePath, samePath]);
+    assert.equal(result.stdout.match(/halfwidth-paren-number/g).length, 1);
   });
 });
 

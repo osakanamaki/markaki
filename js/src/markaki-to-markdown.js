@@ -375,8 +375,9 @@ export function markakiToMarkdown(source, options = {}) {
           openCode = null;
           continue;
         }
-        reportLine(createLineInfo(lineNumber, 'code', rawLine));
         const content = removeIndent(rawLine, openCode.indent);
+        const codeIndent = rawLine.slice(0, rawLine.length - content.length);
+        reportLine(createLineInfo(lineNumber, 'code', rawLine, { indent: codeIndent, isInListItem: true }));
         const text = content === '' ? '' : ' '.repeat(openCode.column) + content;
         records.push({ kind: 'list', text, isContinuation: true, isCode: true });
         if (isFenceClosing(content, openCode.fence)) {
@@ -401,7 +402,7 @@ export function markakiToMarkdown(source, options = {}) {
       if (fence !== null) {
         const column = list.lastContentColumn();
         openCode = { fence, column, indent, minimumIndentWidth: list.lastItem.indentWidth + 2 };
-        reportLine(createLineInfo(lineNumber, 'code', rawLine));
+        reportLine(createLineInfo(lineNumber, 'code', rawLine, { indent, isInListItem: true }));
         records.push({ kind: 'list', text: ' '.repeat(column) + indentedRest, isContinuation: true, isCode: true });
         index += 1;
         continue;
@@ -410,9 +411,10 @@ export function markakiToMarkdown(source, options = {}) {
 
     const fence = parseFenceOpening(line);
     if (fence !== null) {
+      const previousIndentWidth = list.isOpen() ? list.lastItem.indentWidth : null;
       list.reset();
       openCode = { fence, column: null, indent: '', minimumIndentWidth: 0 };
-      reportLine(createLineInfo(lineNumber, 'code', rawLine));
+      reportLine(createLineInfo(lineNumber, 'code', rawLine, { indent, previousIndentWidth }));
       records.push({ kind: 'code', text: rawLine });
       index += 1;
       continue;
@@ -549,12 +551,13 @@ export function markakiToMarkdown(source, options = {}) {
  * @property {string} kind   'blank' | 'code' | 'table' | 'heading' | 'rule' | 'footnote' | 'footnote-continuation'
  *                           | 'quote' | 'list-item' | 'list-continuation' | 'paragraph'
  * @property {string} text   入力の行（行末の空白を含む）
- * @property {string} indent 行頭の字下げ（字下げを読まない行の種類では ''）
+ * @property {string} indent 行頭の字下げ（字下げを読まない行の種類では ''）。リストの項目の中のコードでは、項目の字下げとして取り除く部分
+ * @property {boolean} isInListItem リストの項目の中のコードブロックの行か
  * @property {{ form: string, text: string, spaceAfter: string } | null} marker 行頭の記号（引用の中の見出し・リストの記号を含む）
  * @property {string | null} body 本文（インラインの記法を含む中身）。本文のない行の種類では null
  * @property {number | null} bodyStart 本文が始まる位置（text の中の添字）
  * @property {object | null} item リストの項目の情報（type, number, taskState, indentWidth, level, previousIndentWidth）
- * @property {number | null} previousIndentWidth 段落の直前がリストなら、その最後の項目の字下げの幅
+ * @property {number | null} previousIndentWidth 段落やコードブロックの始まりの直前がリストなら、その最後の項目の字下げの幅
  * @property {object | null} quote 引用の情報（depth, markers, block）
  * @property {string | null} footnoteLabel 脚注の内容の番号（半角）
  */
@@ -575,6 +578,7 @@ function createLineInfo(line, kind, text, details = {}) {
     kind,
     text,
     indent: details.indent ?? '',
+    isInListItem: details.isInListItem ?? false,
     marker: details.marker ?? null,
     body,
     bodyStart: body === null ? null : trimmedText.length - body.length,

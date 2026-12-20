@@ -81,6 +81,8 @@ export function lint(text, options = {}) {
  * - 直し方は、その行の記号・字下げなど、指摘した箇所だけを書き換える。直したら検査し直し、直せるものがなくなるまで繰り返す
  *   （記号を書き換えると、ほかのルールの判定が変わることがあるため）。
  * - syntax の検査結果が1つでもあれば、書いた人の意図が分からないので、何も変えない。
+ *   直し方は意味を変えないので、直した後に syntax の検査結果が新しく出ることはない（テストで確かめる）。
+ * - 繰り返しの上限（MAX_FIX_PASSES）に達したときは、そこまで直した文章を返す。直せずに残ったものは diagnostics に入る。
  * @param {string} text Markakiの文章
  * @param {LintOptions} [options]
  * @returns {FixResult}
