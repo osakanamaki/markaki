@@ -190,6 +190,24 @@ const ASTERISK_ITALIC_PATTERN = /(?<![*\\\p{N}])\*(?![\s*])[^*]+?(?<![\s*\\])\*(
  */
 const UNDERSCORE_ITALIC_PATTERN = /(?<![\p{L}\p{N}_\\])_(?![\s_])[^_]+?(?<![\s_\\])_(?![A-Za-z0-9_])/gu;
 
+/**
+ * 顔文字（「(*^_^*)」「（*´ω｀*）」）かどうか。顔文字は斜体のつもりで書いたものではないので、指摘しない。
+ * - 記号の間に文字（\p{L}）が1つもない：「*^_^*」
+ * - 記号のすぐ外側が括弧で囲まれている：「(*…*)」「（*…*）」
+ * @param {string} text
+ * @param {number} start 斜体の候補の始まりの位置
+ * @param {string} candidate 斜体の候補（記号を含む）
+ */
+function isKaomoji(text, start, candidate) {
+  const inner = candidate.slice(1, -1);
+  if (!/\p{L}/u.test(inner)) {
+    return true;
+  }
+  const before = text[start - 1];
+  const after = text[start + candidate.length];
+  return (before === '(' || before === '（') && (after === ')' || after === '）');
+}
+
 /** 太字の対を、同じ長さの空白に置き換える（位置を保つため）。 */
 function removeStrongPairs(text) {
   return text.replace(STRONG_PAIR_PATTERN, (match) => ' '.repeat(match.length));
@@ -204,7 +222,8 @@ const unsupportedItalic = {
     for (const info of linesWithBody(document)) {
       const text = removeStrongPairs(maskUncheckedParts(info.body));
       const matches = [...findAll(ASTERISK_ITALIC_PATTERN, text), ...findAll(UNDERSCORE_ITALIC_PATTERN, text)];
-      for (const match of matches.sort((a, b) => a.index - b.index)) {
+      const italics = matches.filter((match) => !isKaomoji(text, match.index, match[0]));
+      for (const match of italics.sort((a, b) => a.index - b.index)) {
         const inner = info.body.slice(match.index + 1, match.index + match[0].length - 1);
         report({
           line: info.line,
