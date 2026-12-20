@@ -9,6 +9,7 @@
 // 引数は node:util の parseArgs で読む（実行時の依存パッケージは持たない）。
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { isatty } from 'node:tty';
 import { parseArgs } from 'node:util';
 import { LintConfigError, fix, lint } from './src/index.js';
 
@@ -46,14 +47,14 @@ class UsageError extends Error {}
 /**
  * コマンドを実行し、終了コードを返す。
  * @param {string[]} args コマンドの引数（node とスクリプトの名前を除く）
- * @param {{ stdout: (text: string) => void, stderr: (text: string) => void, readStdin: () => string }} io
- * @returns {number}
+ * @param {{ stdout: (text: string) => void, stderr: (text: string) => void, readStdin: () => Promise<string> }} io
+ * @returns {Promise<number>}
  */
-function run(args, io) {
+async function run(args, io) {
   try {
-    return runCommand(args, io);
+    return await runCommand(args, io);
   } catch (error) {
-    // 使い方の誤り（引数・設定・読めないファイル）は、メッセージだけを出す
+    // 使い方の誤り（引数・設定・読み書きできないファイル）は、メッセージだけを出す
     if (error instanceof UsageError || error instanceof LintConfigError || PARSE_ARGS_ERROR_CODES.includes(error.code)) {
       io.stderr(`markaki: ${error.message}\n`);
       return EXIT_CANNOT_RUN;
@@ -64,7 +65,7 @@ function run(args, io) {
   }
 }
 
-function runCommand(args, io) {
+async function runCommand(args, io) {
   const { values, positionals } = parseArgs({ args, options: OPTIONS, allowPositionals: true });
   if (values.help) {
     io.stdout(USAGE + '\n');
@@ -83,8 +84,10 @@ function runCommand(args, io) {
     options.preset = values.preset;
   }
 
-  const inputs = files.length === 0 ? [{ name: '<stdin>', text: io.readStdin(), isStdin: true }] : files.map(readInputFile);
+  const inputs = files.length === 0 ? [{ name: '<stdin>', text: await io.readStdin(), isStdin: true }] : files.map(readInputFile);
+  // すべての入力を検査し終えてから、まとめて書き込む（途中の入力で失敗したときに、一部のファイルだけが書き換わらないように）
   const reports = inputs.map((input) => checkInput(input, options, values.fix));
+  writeFixedFiles(reports.filter((report) => report.fixed && !report.isStdin));
 
   // 標準入力を直したときは、直した文章を標準出力に出す。検査結果は（text 形式なら）標準エラー出力に出す
   const fixedStdin = reports.find((report) => report.isStdin && values.fix);
@@ -111,7 +114,25 @@ function readInputFile(name) {
 }
 
 /**
- * 1つの入力を検査する（--fix なら直す）。
+ * 直した文章を、それぞれのファイルに書き込む。
+ * 書き込めないファイルがあれば、残りのファイルには書き込まずに UsageError にする。先に書き込んだファイルは名前を知らせる。
+ * @param {{ name: string, output: string }[]} reports
+ */
+function writeFixedFiles(reports) {
+  const writtenNames = [];
+  for (const report of reports) {
+    try {
+      writeFileSync(report.name, report.output, 'utf8');
+    } catch (error) {
+      const written = writtenNames.length === 0 ? '' : `\n次のファイルは、すでに直しました：${writtenNames.join('、')}`;
+      throw new UsageError(`ファイルに書き込めません：${report.name}（${error.code ?? error.message}）${written}`);
+    }
+    writtenNames.push(report.name);
+  }
+}
+
+/**
+ * 1つの入力を検査する（--fix なら、直した文章も作る。ファイルにはまだ書き込まない）。
  * @returns {{ name: string, isStdin: boolean, fixed: boolean, output: string, diagnostics: object[], frontMatterConfig: object }}
  */
 function checkInput(input, options, shouldFix) {
@@ -120,9 +141,6 @@ function checkInput(input, options, shouldFix) {
     return { name: input.name, isStdin: input.isStdin, fixed: false, output: input.text, ...result };
   }
   const result = fix(input.text, options);
-  if (result.fixed && !input.isStdin) {
-    writeFileSync(input.name, result.text, 'utf8');
-  }
   return { name: input.name, isStdin: input.isStdin, fixed: result.fixed, output: result.text, diagnostics: result.diagnostics, frontMatterConfig: result.frontMatterConfig };
 }
 
@@ -171,20 +189,26 @@ function formatText(reports) {
   return lines.length === 0 ? '' : lines.join('\n') + '\n';
 }
 
-/** 標準入力をすべて読む。 */
-function readStdin() {
-  try {
-    return readFileSync(0, 'utf8');
-  } catch (error) {
-    // 標準入力がない（端末から何も渡されていない）とき
-    if (error.code === 'EAGAIN' || error.code === 'EOF') {
-      return '';
-    }
-    throw error;
+/**
+ * 標準入力をすべて読む。
+ * - 端末につながっている（何も渡されていない）ときは、使い方の誤りにする。空の文章として「問題なし」にはしない。
+ * - readFileSync(0) は使わない。パイプのデータがまだ届いていないときに EAGAIN で失敗することがあるため、
+ *   ストリームで終わりまで待って読む。
+ * @returns {Promise<string>}
+ */
+async function readStdin() {
+  if (isatty(0)) {
+    throw new UsageError('検査するファイルを指定するか、標準入力に文章を渡してください。\n\n' + USAGE);
   }
+  const chunks = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(chunk);
+  }
+  // 文字の途中で分かれて届くことがあるので、すべてつないでから文字列にする
+  return Buffer.concat(chunks).toString('utf8');
 }
 
-process.exitCode = run(process.argv.slice(2), {
+process.exitCode = await run(process.argv.slice(2), {
   stdout: (text) => process.stdout.write(text),
   stderr: (text) => process.stderr.write(text),
   readStdin,

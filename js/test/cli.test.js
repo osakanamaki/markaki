@@ -2,10 +2,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const CLI_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'cli.js');
@@ -106,6 +107,68 @@ test('syntax の指摘があると、--fix してもファイルを変えない'
     const result = runCli(['lint', '--fix', filePath]);
     assert.equal(result.code, 1);
     assert.equal(readFileSync(filePath, 'utf8'), '- りんご\n(1)あ\n');
+  });
+});
+
+test('標準入力が遅れて、文字の途中で分かれて届いても、最後まで読む', async () => {
+  const child = spawn(process.execPath, [CLI_PATH, 'lint'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  let stdout = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (text) => {
+    stdout += text;
+  });
+  const exited = new Promise((resolve) => {
+    child.on('close', resolve);
+  });
+
+  // 「あ」は UTF-8 で3バイト。1バイト目の後で分ける
+  const bytes = Buffer.from('あ\n(1)い\n', 'utf8');
+  await wait(200);
+  child.stdin.write(bytes.subarray(0, 1));
+  await wait(200);
+  child.stdin.end(bytes.subarray(1));
+
+  assert.equal(await exited, 1);
+  assert.match(stdout, /<stdin>:2:1 .+\(halfwidth-paren-number\)/);
+});
+
+test('複数のファイルを --fix すると、すべて上書きする', () => {
+  withTempFile('# 一\n', (firstPath) => {
+    withTempFile('- 二\n', (secondPath) => {
+      const result = runCli(['lint', '--fix', firstPath, secondPath]);
+      assert.equal(result.code, 0);
+      assert.equal(readFileSync(firstPath, 'utf8'), '■一\n');
+      assert.equal(readFileSync(secondPath, 'utf8'), '・二\n');
+    });
+  });
+});
+
+test('複数のファイルの --fix で読めないファイルがあれば、どのファイルも変えない', () => {
+  withTempFile('# 一\n', (firstPath) => {
+    const result = runCli(['lint', '--fix', firstPath, 'no-such-file.kaki']);
+    assert.equal(result.code, 2);
+    assert.equal(readFileSync(firstPath, 'utf8'), '# 一\n');
+  });
+});
+
+// 管理者（root）は読み取り専用のファイルにも書き込めるので、確かめられない
+const isRoot = process.getuid?.() === 0;
+test('--fix で書き込めないファイルは、内部エラーではなく、ファイル名と書き込み済みのファイルを知らせる', { skip: isRoot }, () => {
+  withTempFile('# 一\n', (firstPath) => {
+    withTempFile('# 二\n', (readOnlyPath) => {
+      chmodSync(readOnlyPath, 0o444);
+      try {
+        const result = runCli(['lint', '--fix', firstPath, readOnlyPath]);
+        assert.equal(result.code, 2);
+        assert.ok(result.stderr.includes(`ファイルに書き込めません：${readOnlyPath}`), result.stderr);
+        assert.ok(result.stderr.includes(`すでに直しました：${firstPath}`), result.stderr);
+        assert.doesNotMatch(result.stderr, /内部エラー/);
+        assert.equal(readFileSync(readOnlyPath, 'utf8'), '# 二\n');
+      } finally {
+        // Windows では、読み取り専用のままだと一時ファイルを消せない
+        chmodSync(readOnlyPath, 0o644);
+      }
+    });
   });
 });
 
