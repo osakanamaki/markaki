@@ -120,6 +120,11 @@ test('fix() は既定の recommended では canonical（off）の対象を直さ
   assert.equal(result.fixed, false);
 });
 
+test('fix() は文章の改行（CRLF）と先頭のBOMを元のまま保つ', () => {
+  const result = fix('\uFEFF# 見出し\r\n- りんご\r\n', { preset: 'strict' });
+  assert.equal(result.text, '\uFEFF■見出し\r\n・りんご\r\n');
+});
+
 test('fix() は検査結果がなければ、文章を1字も変えない', () => {
   // 字下げした「■」は見出しではなく本文。往復変換では「■」がコードで囲まれてしまうが、fix() は往復変換をしない
   const text = '本文\n　■見出しではない';
