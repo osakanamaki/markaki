@@ -62,13 +62,15 @@ const INDENT_PATTERN = /^([ 　\t]*)(.*)$/;
 const LIST_MARKER_RULES = [
   // チェックリスト（Markaki）：未）済）止）続）リ）保）？）と、「・」つきの形（・未））
   {
+    form: 'markaki-task',
     pattern: new RegExp(`^・?(${MARKAKI_TASK_CHARACTER_CLASS})）(.*)$`),
     toItem: (m) => ({ type: 'task', taskState: taskStateFromMarkaki(m[1]), content: m[2] }),
   },
   // 箇条書き（Markaki）：・
-  { pattern: /^・(.*)$/, toItem: (m) => ({ type: 'bullet', content: m[1] }) },
+  { form: 'markaki-bullet', pattern: /^・(.*)$/, toItem: (m) => ({ type: 'bullet', content: m[1] }) },
   // 番号付きリスト（Markaki）：１）。数字は半角でもよい（1））
   {
+    form: 'markaki-number',
     pattern: new RegExp(`^(${MARKAKI_NUMBER_SOURCE})）(.*)$`),
     toItem: (m) => ({ type: 'ordered', number: Number(fullwidthDigitsToAscii(m[1])), content: m[2] }),
   },
@@ -76,28 +78,33 @@ const LIST_MARKER_RULES = [
   // 「．」の直後が数字のときは、小数・日付・節の番号なので本文にする（１．５倍）。
   // 「．」の後に中身がないときも、文の終わりの「．」なので本文にする（２０２６．）
   {
+    form: 'markaki-period',
     pattern: new RegExp(`^(${MARKAKI_NUMBER_SOURCE})．(?![０-９0-9])(?=.*[^ 　])(.*)$`),
     toItem: (m) => ({ type: 'ordered', number: Number(fullwidthDigitsToAscii(m[1])), content: m[2] }),
   },
   // 番号付きリスト（Markaki）：（１）。脚注の参照（※１）とは「※」で区別される
   {
+    form: 'markaki-paren',
     pattern: new RegExp(`^（(${MARKAKI_NUMBER_SOURCE})）(.*)$`),
     toItem: (m) => ({ type: 'ordered', number: Number(fullwidthDigitsToAscii(m[1])), content: m[2] }),
   },
   // 番号付きリスト（Markaki）：①
   {
+    form: 'markaki-circled',
     pattern: new RegExp(`^(${CIRCLED_NUMBER_CLASS})(.*)$`, 'u'),
     toItem: (m) => ({ type: 'ordered', number: circledNumberToInteger(m[1]), content: m[2] }),
   },
   // チェックリスト（Markdown）：- [ ] - [x] - [-] - [/] - [>] - [<] - [?]
   {
+    form: 'markdown-task',
     pattern: new RegExp(`^[-*+] \\[(${MARKDOWN_TASK_BOX_CLASS})\\](?: +(.*))?$`),
     toItem: (m) => ({ type: 'task', taskState: taskStateFromMarkdownBox(m[1]), content: m[2] ?? '' }),
   },
   // 箇条書き（Markdown）：- * +
-  { pattern: /^[-*+] +(.*)$/, toItem: (m) => ({ type: 'bullet', content: m[1] }) },
+  { form: 'markdown-bullet', pattern: /^[-*+] +(.*)$/, toItem: (m) => ({ type: 'bullet', content: m[1] }) },
   // 番号付きリスト（Markdown）：1. 1)
   {
+    form: 'markdown-ordered',
     pattern: /^(\d{1,9})[.)] +(.*)$/,
     toItem: (m) => ({ type: 'ordered', number: Number(m[1]), content: m[2] }),
   },
@@ -118,8 +125,10 @@ function parseListItem(line) {
     if (match) {
       const item = rule.toItem(match);
       // 記号の後の空白は不要（あっても取り除く）
+      const contentWithSpace = item.content;
       item.content = item.content.replace(/^[ 　]+/, '');
       item.indentWidth = measureIndentWidth(indent);
+      item.marker = describeMarker(rule.form, rest, contentWithSpace);
       return item;
     }
   }
@@ -127,18 +136,41 @@ function parseListItem(line) {
 }
 
 /**
+ * 行頭の記号の書き方を、リンター向けにまとめる（js/src/lint/ が使う）。
+ * @param {string} form 書き方の種類（例：'markaki-bullet'、'markdown-ordered'）
+ * @param {string} rest 記号から始まる文字列
+ * @param {string} contentWithSpace 記号の後ろの文字列（記号の後の空白を含む）
+ * @returns {{ form: string, text: string, spaceAfter: string }}
+ */
+function describeMarker(form, rest, contentWithSpace) {
+  const markerWithSpace = rest.slice(0, rest.length - contentWithSpace.length);
+  const text = markerWithSpace.replace(/[ 　]+$/, '');
+  const spaceAfter = /^[ 　]*/.exec(rest.slice(text.length))[0];
+  return { form, text, spaceAfter };
+}
+
+/**
  * 見出しの行なら、階層と中身を返す。
  * @param {string} line
- * @returns {{ level: number, content: string } | null}
+ * @returns {{ level: number, content: string, marker: { form: string, text: string, spaceAfter: string } } | null}
  */
 function parseHeading(line) {
   const markaki = MARKAKI_HEADING_PATTERN.exec(line);
   if (markaki) {
-    return { level: headingLevelFromMarkaki(markaki[1]), content: markaki[2].replace(/^[ 　]+/, '') };
+    return {
+      level: headingLevelFromMarkaki(markaki[1]),
+      content: markaki[2].replace(/^[ 　]+/, ''),
+      marker: describeMarker('markaki', line, markaki[2]),
+    };
   }
   const markdown = MARKDOWN_HEADING_PATTERN.exec(line);
   if (markdown) {
-    return { level: markdown[1].length, content: (markdown[2] ?? '').replace(/^[ 　]+/, '') };
+    const contentWithSpace = line.slice(markdown[1].length);
+    return {
+      level: markdown[1].length,
+      content: (markdown[2] ?? '').replace(/^[ 　]+/, ''),
+      marker: describeMarker('markdown', line, contentWithSpace),
+    };
   }
   return null;
 }
@@ -168,7 +200,8 @@ function parseQuote(line) {
   if (depth === 0) {
     return null;
   }
-  return { depth, content: rest };
+  // markers：行頭の引用の記号の並び（「＞＞」「> > 」など。リンターが書き方を見るために使う）
+  return { depth, content: rest, markers: line.slice(0, line.length - rest.length) };
 }
 
 /**
@@ -299,10 +332,14 @@ class MarkdownListState {
 /**
  * MarkakiをMarkdownに変換する。
  * @param {string} source
- * @param {{ onWarning?: (warning: { code: string, line: number, message: string }) => void }} options
+ * options.onLine は、リンター（js/src/lint/）のための内部用のフック。
+ * 入力の各行をどう読んだか（LineInfo）を、1行ずつ通知する。変換の結果には影響しない。
+ * @param {string} source
+ * @param {{ onWarning?: (warning: { code: string, line: number, message: string }) => void, onLine?: (info: LineInfo) => void }} options
  */
 export function markakiToMarkdown(source, options = {}) {
   const warn = options.onWarning ?? (() => {});
+  const reportLine = options.onLine ?? (() => {});
   const { lines, endsWithNewline } = splitLines(source);
 
   /** @type {MarkdownRecord[]} */
@@ -326,6 +363,7 @@ export function markakiToMarkdown(source, options = {}) {
     // コードブロックの中は、そのまま通す
     if (openCode !== null) {
       if (openCode.column === null) {
+        reportLine(createLineInfo(lineNumber, 'code', rawLine));
         records.push({ kind: 'code', text: rawLine });
         if (isFenceClosing(rawLine, openCode.fence)) {
           openCode = null;
@@ -337,6 +375,7 @@ export function markakiToMarkdown(source, options = {}) {
           openCode = null;
           continue;
         }
+        reportLine(createLineInfo(lineNumber, 'code', rawLine));
         const content = removeIndent(rawLine, openCode.indent);
         const text = content === '' ? '' : ' '.repeat(openCode.column) + content;
         records.push({ kind: 'list', text, isContinuation: true, isCode: true });
@@ -362,6 +401,7 @@ export function markakiToMarkdown(source, options = {}) {
       if (fence !== null) {
         const column = list.lastContentColumn();
         openCode = { fence, column, indent, minimumIndentWidth: list.lastItem.indentWidth + 2 };
+        reportLine(createLineInfo(lineNumber, 'code', rawLine));
         records.push({ kind: 'list', text: ' '.repeat(column) + indentedRest, isContinuation: true, isCode: true });
         index += 1;
         continue;
@@ -372,12 +412,14 @@ export function markakiToMarkdown(source, options = {}) {
     if (fence !== null) {
       list.reset();
       openCode = { fence, column: null, indent: '', minimumIndentWidth: 0 };
+      reportLine(createLineInfo(lineNumber, 'code', rawLine));
       records.push({ kind: 'code', text: rawLine });
       index += 1;
       continue;
     }
 
     if (BLANK_PATTERN.test(line)) {
+      reportLine(createLineInfo(lineNumber, 'blank', rawLine));
       list.reset();
       records.push({ kind: 'blank', text: '' });
       index += 1;
@@ -392,6 +434,7 @@ export function markakiToMarkdown(source, options = {}) {
     if (isTableStart(lines, index)) {
       list.reset();
       while (index < lines.length && lines[index].includes('|') && !BLANK_PATTERN.test(lines[index])) {
+        reportLine(createLineInfo(index + 1, 'table', lines[index]));
         records.push({ kind: 'table', text: lines[index] });
         index += 1;
       }
@@ -401,6 +444,7 @@ export function markakiToMarkdown(source, options = {}) {
     // 見出し
     const heading = parseHeading(line);
     if (heading !== null) {
+      reportLine(createLineInfo(lineNumber, 'heading', rawLine, { marker: heading.marker, body: heading.content }));
       list.reset();
       records.push({ kind: 'heading', text: renderHeading(heading) });
       index += 1;
@@ -409,6 +453,8 @@ export function markakiToMarkdown(source, options = {}) {
 
     // 区切り線
     if (MARKAKI_RULE_PATTERN.test(line) || MARKDOWN_RULE_PATTERN.test(line)) {
+      const form = MARKAKI_RULE_PATTERN.test(line) ? 'markaki' : 'markdown';
+      reportLine(createLineInfo(lineNumber, 'rule', rawLine, { marker: { form, text: line, spaceAfter: '' } }));
       list.reset();
       records.push({ kind: 'rule', text: '---' });
       index += 1;
@@ -421,7 +467,10 @@ export function markakiToMarkdown(source, options = {}) {
     if (markakiFootnote || markdownFootnote) {
       list.reset();
       const label = markakiFootnote ? fullwidthDigitsToAscii(markakiFootnote[1]) : markdownFootnote[1];
-      const content = (markakiFootnote ? markakiFootnote[2] : markdownFootnote[2] ?? '').replace(/^[ 　]+/, '');
+      const contentWithSpace = markakiFootnote ? markakiFootnote[2] : markdownFootnote[2] ?? '';
+      const content = contentWithSpace.replace(/^[ 　]+/, '');
+      const marker = describeMarker(markakiFootnote ? 'markaki' : 'markdown', line, contentWithSpace);
+      reportLine(createLineInfo(lineNumber, 'footnote', rawLine, { marker, body: content, footnoteLabel: label }));
       const text = content === '' ? `[^${label}]:` : `[^${label}]: ${convertBodyText(content)}`;
       records.push({ kind: 'footnote', text });
       index += 1;
@@ -436,6 +485,7 @@ export function markakiToMarkdown(source, options = {}) {
         quoteList.reset();
         quoteListDepth = quote.depth;
       }
+      reportLine(createQuoteLineInfo(lineNumber, rawLine, quote));
       records.push(convertQuoteLine(quote, quoteList));
       index += 1;
       continue;
@@ -445,6 +495,7 @@ export function markakiToMarkdown(source, options = {}) {
     // 字下げした「・」「１）」の行も、リストの項目より先にここで脚注の続きとして読む（記号は文字のまま）
     const previous = records[records.length - 1];
     if (previous !== undefined && previous.kind === 'footnote' && measureIndentWidth(indent) >= FOOTNOTE_CONTINUATION_MIN_WIDTH) {
+      reportLine(createLineInfo(lineNumber, 'footnote-continuation', rawLine, { indent, body: indentedRest }));
       const text = FOOTNOTE_CONTINUATION_INDENT + convertBodyText(indentedRest);
       records.push({ kind: 'footnote', text, isContinuation: true });
       index += 1;
@@ -454,13 +505,23 @@ export function markakiToMarkdown(source, options = {}) {
     // リストの項目
     const item = parseListItem(line);
     if (item !== null) {
+      const previousIndentWidth = list.isOpen() ? list.lastItem.indentWidth : null;
       records.push({ kind: 'list', text: list.renderItem(item), isContinuation: false });
+      reportLine(
+        createLineInfo(lineNumber, 'list-item', rawLine, {
+          indent,
+          marker: item.marker,
+          body: item.content,
+          item: { ...describeItem(item), level: list.lastItem.level, previousIndentWidth },
+        }),
+      );
       index += 1;
       continue;
     }
 
     // 項目の続きの行（項目より2以上深く字下げされた行）
     if (list.isContinuationIndent(measureIndentWidth(indent))) {
+      reportLine(createLineInfo(lineNumber, 'list-continuation', rawLine, { indent, body: indentedRest }));
       const text = ' '.repeat(list.lastContentColumn()) + convertBodyText(indentedRest);
       records.push({ kind: 'list', text, isContinuation: true });
       index += 1;
@@ -468,12 +529,91 @@ export function markakiToMarkdown(source, options = {}) {
     }
 
     // 段落
+    const previousIndentWidth = list.isOpen() ? list.lastItem.indentWidth : null;
+    reportLine(createLineInfo(lineNumber, 'paragraph', rawLine, { indent, body: line, item: null, previousIndentWidth }));
     list.reset();
     records.push({ kind: 'paragraph', text: escapeMarkdownIndentedCode(convertBodyText(line)) });
     index += 1;
   }
 
   return joinLines(layoutRecords(records), endsWithNewline);
+}
+
+// ---------------------------------------------------------------------------
+// リンター向けの行の情報
+// ---------------------------------------------------------------------------
+
+/**
+ * @typedef {object} LineInfo
+ * @property {number} line   入力の行番号（1始まり）
+ * @property {string} kind   'blank' | 'code' | 'table' | 'heading' | 'rule' | 'footnote' | 'footnote-continuation'
+ *                           | 'quote' | 'list-item' | 'list-continuation' | 'paragraph'
+ * @property {string} text   入力の行（行末の空白を含む）
+ * @property {string} indent 行頭の字下げ（字下げを読まない行の種類では ''）
+ * @property {{ form: string, text: string, spaceAfter: string } | null} marker 行頭の記号（引用の中の見出し・リストの記号を含む）
+ * @property {string | null} body 本文（インラインの記法を含む中身）。本文のない行の種類では null
+ * @property {number | null} bodyStart 本文が始まる位置（text の中の添字）
+ * @property {object | null} item リストの項目の情報（type, number, taskState, indentWidth, level, previousIndentWidth）
+ * @property {number | null} previousIndentWidth 段落の直前がリストなら、その最後の項目の字下げの幅
+ * @property {object | null} quote 引用の情報（depth, markers, block）
+ * @property {string | null} footnoteLabel 脚注の内容の番号（半角）
+ */
+
+/**
+ * LineInfo を作る。本文は行の末尾にあるので、本文の位置は行の長さから求める。
+ * @param {number} line
+ * @param {string} kind
+ * @param {string} text
+ * @param {Partial<LineInfo>} [details]
+ * @returns {LineInfo}
+ */
+function createLineInfo(line, kind, text, details = {}) {
+  const body = details.body ?? null;
+  const trimmedText = text.replace(/[ \t]+$/, '');
+  return {
+    line,
+    kind,
+    text,
+    indent: details.indent ?? '',
+    marker: details.marker ?? null,
+    body,
+    bodyStart: body === null ? null : trimmedText.length - body.length,
+    item: details.item ?? null,
+    previousIndentWidth: details.previousIndentWidth ?? null,
+    quote: details.quote ?? null,
+    footnoteLabel: details.footnoteLabel ?? null,
+  };
+}
+
+/**
+ * 引用の行の LineInfo を作る。中身が見出しやリストの項目なら、その記号も入れる。
+ * @param {number} line
+ * @param {string} text
+ * @param {{ depth: number, content: string, markers: string }} quote
+ * @returns {LineInfo}
+ */
+function createQuoteLineInfo(line, text, quote) {
+  const inner = classifyQuoteContent(quote.content);
+  const details = { quote: { depth: quote.depth, markers: quote.markers, block: inner.block }, body: null };
+  if (inner.block === 'heading') {
+    details.marker = inner.heading.marker;
+    details.body = inner.heading.content;
+  } else if (inner.block === 'list') {
+    details.marker = inner.item.marker;
+    details.body = inner.item.content;
+    details.item = describeItem(inner.item);
+  } else if (inner.block === 'text') {
+    details.body = quote.content;
+  }
+  return createLineInfo(line, 'quote', text, details);
+}
+
+/**
+ * リストの項目のうち、リンターが使う情報を取り出す。
+ * @param {{ type: string, number?: number, taskState?: object, indentWidth: number }} item
+ */
+function describeItem(item) {
+  return { type: item.type, number: item.number ?? null, taskState: item.taskState ?? null, indentWidth: item.indentWidth };
 }
 
 /**
@@ -485,28 +625,50 @@ export function markakiToMarkdown(source, options = {}) {
 function convertQuoteLine(quote, quoteList) {
   const prefix = quotePrefix(quote.depth);
   const record = { kind: 'quote', depth: quote.depth };
+  const inner = classifyQuoteContent(quote.content);
 
-  if (quote.content === '') {
-    quoteList.reset();
-    return { ...record, text: prefix, quoteBlock: 'empty' };
+  switch (inner.block) {
+    case 'empty':
+      quoteList.reset();
+      return { ...record, text: prefix, quoteBlock: 'empty' };
+    case 'alert':
+      quoteList.reset();
+      return { ...record, text: prefix + ' ' + quote.content, quoteBlock: 'alert' };
+    case 'heading':
+      quoteList.reset();
+      return { ...record, text: prefix + ' ' + renderHeading(inner.heading), quoteBlock: 'heading' };
+    case 'list':
+      return { ...record, text: prefix + ' ' + quoteList.renderItem(inner.item), quoteBlock: 'list' };
+    default: {
+      quoteList.reset();
+      // 引用の中でも、行頭の半角スペース4つ以上は字下げのコードブロックになるため、段落と同じくエスケープする
+      const text = escapeMarkdownIndentedCode(convertBodyText(quote.content));
+      return { ...record, text: prefix + ' ' + text, quoteBlock: 'text' };
+    }
   }
-  if (ALERT_PATTERN.test(quote.content)) {
-    quoteList.reset();
-    return { ...record, text: prefix + ' ' + quote.content, quoteBlock: 'alert' };
+}
+
+/**
+ * 引用の中身の種類を判定する。変換とリンターの両方が使う。
+ * @param {string} content 引用の記号を除いた中身
+ * @returns {{ block: 'empty' | 'alert' | 'heading' | 'list' | 'text', heading?: object, item?: object }}
+ */
+function classifyQuoteContent(content) {
+  if (content === '') {
+    return { block: 'empty' };
   }
-  const heading = parseHeading(quote.content);
+  if (ALERT_PATTERN.test(content)) {
+    return { block: 'alert' };
+  }
+  const heading = parseHeading(content);
   if (heading !== null) {
-    quoteList.reset();
-    return { ...record, text: prefix + ' ' + renderHeading(heading), quoteBlock: 'heading' };
+    return { block: 'heading', heading };
   }
-  const item = parseListItem(quote.content);
+  const item = parseListItem(content);
   if (item !== null) {
-    return { ...record, text: prefix + ' ' + quoteList.renderItem(item), quoteBlock: 'list' };
+    return { block: 'list', item };
   }
-  quoteList.reset();
-  // 引用の中でも、行頭の半角スペース4つ以上は字下げのコードブロックになるため、段落と同じくエスケープする
-  const text = escapeMarkdownIndentedCode(convertBodyText(quote.content));
-  return { ...record, text: prefix + ' ' + text, quoteBlock: 'text' };
+  return { block: 'text' };
 }
 
 // ---------------------------------------------------------------------------

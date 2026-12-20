@@ -1,0 +1,10 @@
+{
+  "title": "syntax（文法）",
+  "cases": [
+    { "id": "tab-indent-item", "description": "字下げのタブ", "markaki": "・a\n\t・b", "diagnostics": [{ "rule": "tab-indent", "severity": "error", "line": 2, "column": 1 }] },
+    { "id": "tab-indent-after-spaces", "description": "スペースの後のタブも字下げのタブ", "markaki": "・a\n　\t・b", "diagnostics": [{ "rule": "tab-indent", "severity": "error", "line": 2, "column": 1 }] },
+    { "id": "tab-indent-in-code", "description": "コードブロックの中のタブは検査しない", "markaki": "```\n\tcode\n```", "diagnostics": [] },
+    { "id": "tab-indent-not-indent", "description": "行の途中のタブは字下げではない", "markaki": "a\tb", "diagnostics": [] },
+    { "id": "tab-indent-line-after-front-matter", "description": "行番号は front matter を含めた元の入力の行番号", "markaki": "---\ntitle: a\n---\n\n\t・b", "diagnostics": [{ "rule": "tab-indent", "severity": "error", "line": 5, "column": 1 }] }
+  ]
+}
