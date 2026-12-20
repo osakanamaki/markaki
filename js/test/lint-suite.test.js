@@ -58,6 +58,13 @@ test('検査結果には、どう解釈されるかを説明するメッセー�
   }
 });
 
+test('spec と README のサンプル（tests/cases/sample.json）は、strict でも指摘がない', () => {
+  const sampleSuite = JSON.parse(readFileSync(join(LINT_CASES_DIR, '..', 'cases', 'sample.json'), 'utf8'));
+  for (const testCase of sampleSuite.cases) {
+    assert.deepEqual(lint(testCase.markaki, { preset: 'strict' }).diagnostics, [], testCase.id);
+  }
+});
+
 test('引数の設定が誤っていれば、例外を投げる', () => {
   assert.throws(() => lint('あ', { preset: 'loose' }), TypeError);
   assert.throws(() => lint('あ', { categories: { style: 'error' } }), TypeError);
