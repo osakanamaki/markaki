@@ -9,7 +9,9 @@ import { columnInLine, findAll, lineStartBodies, linesWithBody, maskUncheckedPar
  * @property {string} name
  * @property {string} category
  * @property {boolean} fixable 自動修正できるか
- * @property {(document: import('../document.js').LintDocument, report: (problem: { line: number, column: number, message: string }) => void) => void} check
+ * @property {(document: import('../document.js').LintDocument, report: (problem: { line: number, column: number, message: string, fixable?: boolean }) => void) => void} check
+ *           problem.fixable を渡すと、その検査結果だけ fixable を変えられる（ja-radical の、漢字に戻せない部首など）
+ * @property {(body: string) => string} [fixBody] 本文を直す（ja-text のうち、直す先が1つに決まるルールだけ持つ）
  */
 
 /** 1つの番号の中で、全角と半角の数字が混ざったもの（「1０」「１0」）。 */

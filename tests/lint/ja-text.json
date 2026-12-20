@@ -1,0 +1,21 @@
+{
+  "title": "ja-text（日本語の文章）",
+  "options": { "categories": { "ja-text": "error" } },
+  "cases": [
+    { "id": "ja-radical", "description": "漢字の代わりの康熙部首（U+2F47）", "markaki": "今日は\u2F47曜日", "diagnostics": [{ "rule": "ja-radical", "severity": "error", "line": 1, "column": 4 }], "fixed": "今日は日曜日" },
+    { "id": "ja-radical-supplement", "description": "CJK部首補助。漢字に戻せるのは2字だけで、残りは検出だけ", "markaki": "\u2E9Fと\u2EF2", "diagnostics": [{ "rule": "ja-radical", "severity": "error", "line": 1, "column": 1 }, { "rule": "ja-radical", "severity": "error", "line": 1, "column": 3 }], "fixed": "母と\u2EF2" },
+    { "id": "ja-compat-ideograph", "description": "NFCで別の字になるCJK互換漢字（U+F900）", "markaki": "\uF900と書く", "diagnostics": [{ "rule": "ja-compat-ideograph", "severity": "error", "line": 1, "column": 1 }], "fixed": "豈と書く" },
+    { "id": "ja-compat-ideograph-unchanged", "description": "NFCで変わらない互換漢字（\uFA11 U+FA11）は対象外", "markaki": "\uFA11さん", "diagnostics": [] },
+    { "id": "ja-non-japanese-kanji", "description": "Shift_JISで表せない漢字（簡体字）", "markaki": "这是说明", "diagnostics": [{ "rule": "ja-non-japanese-kanji", "severity": "error", "line": 1, "column": 1 }, { "rule": "ja-non-japanese-kanji", "severity": "error", "line": 1, "column": 3 }] },
+    { "id": "ja-non-japanese-kanji-level3", "description": "JIS X 0213 の第3・第4水準の漢字も要確認として報告する", "markaki": "㐂寿", "diagnostics": [{ "rule": "ja-non-japanese-kanji", "severity": "error", "line": 1, "column": 1 }] },
+    { "id": "ja-non-japanese-kanji-allowed", "description": "旧字体（繁体字と同じ字）、IBM拡張、JIS X 0208 にない常用漢字の4字は指摘しない", "markaki": "們國髙\uFA11𠮟る塡剝頰", "diagnostics": [] },
+    { "id": "ja-space-between-ja", "description": "日本語の文節の間の半角スペース", "markaki": "今日は 晴れです\n見出し は ここ", "diagnostics": [{ "rule": "ja-space-between-ja", "severity": "error", "line": 1, "column": 4 }, { "rule": "ja-space-between-ja", "severity": "error", "line": 2, "column": 4 }, { "rule": "ja-space-between-ja", "severity": "error", "line": 2, "column": 6 }], "fixed": "今日は晴れです\n見出しはここ" },
+    { "id": "ja-space-between-ja-kanji", "description": "漢字・カタカナどうしの間のスペースは、名前や語の区切りとして指摘しない", "markaki": "山田 太郎\nジョン スミス\nGitHub 日本語化 手順", "diagnostics": [] },
+    { "id": "ja-space-ja-alnum", "description": "ひらがなと英数字の間の半角スペース", "markaki": "Markdown の弱点\n15 で撮る", "diagnostics": [{ "rule": "ja-space-ja-alnum", "severity": "error", "line": 1, "column": 9 }, { "rule": "ja-space-ja-alnum", "severity": "error", "line": 2, "column": 3 }], "fixed": "Markdownの弱点\n15で撮る" },
+    { "id": "ja-space-ja-alnum-other", "description": "漢字・カタカナと英数字の間、記号との間は指摘しない", "markaki": "第 3 章\nMarkakiのリンター #17\nUnicode 正規化", "diagnostics": [] },
+    { "id": "ja-space-mixed", "description": "1行の中の複数のスペース", "markaki": "Markdown の 弱点", "diagnostics": [{ "rule": "ja-space-ja-alnum", "severity": "error", "line": 1, "column": 9 }, { "rule": "ja-space-between-ja", "severity": "error", "line": 1, "column": 11 }], "fixed": "Markdownの弱点" },
+    { "id": "ja-text-in-code", "description": "インラインコードとコードブロックの中は検査しない", "markaki": "`今日は 晴れ`と`说`\n```\n今日は 晴れ\n```", "diagnostics": [] },
+    { "id": "ja-text-in-list-and-heading", "description": "見出し・リスト・引用の本文も検査する", "markaki": "■見出し は\n・今日は 晴れ\n＞今日は 晴れ", "diagnostics": [{ "rule": "ja-space-between-ja", "severity": "error", "line": 1, "column": 5 }, { "rule": "ja-space-between-ja", "severity": "error", "line": 2, "column": 5 }, { "rule": "ja-space-between-ja", "severity": "error", "line": 3, "column": 5 }], "fixed": "■見出しは\n・今日は晴れ\n\n＞今日は晴れ" },
+    { "id": "ja-text-recommended-off", "description": "recommended では ja-text は off", "markaki": "今日は 晴れ", "diagnostics": [], "options": { "categories": { "ja-text": "off" } } }
+  ]
+}

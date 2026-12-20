@@ -5,18 +5,19 @@
 //
 // 行の読み方は変換器から受け取る（document.js）。ルールはカテゴリごとのファイル（rules/）に置く。
 
-import { splitLines } from '../chars.js';
+import { joinLines, splitLines } from '../chars.js';
 import { convertKeepingFrontMatter, findFrontMatterEnd } from '../front-matter.js';
 import { markakiToMarkdown } from '../markaki-to-markdown.js';
 import { markdownToMarkaki } from '../markdown-to-markaki.js';
 import { readFrontMatterSettings, resolveSeverities, validateSettings } from './config.js';
 import { parseDocument } from './document.js';
 import { CANONICAL_RULES } from './rules/canonical.js';
+import { JA_TEXT_RULES } from './rules/ja-text.js';
 import { MARKDOWN_RULES } from './rules/markdown.js';
 import { SYNTAX_RULES } from './rules/syntax.js';
 
 /** すべてのルール。カテゴリの順に並べる。 */
-export const RULES = [...SYNTAX_RULES, ...MARKDOWN_RULES, ...CANONICAL_RULES];
+export const RULES = [...SYNTAX_RULES, ...MARKDOWN_RULES, ...CANONICAL_RULES, ...JA_TEXT_RULES];
 
 /** 往復変換で直すカテゴリ。 */
 const ROUND_TRIP_CATEGORIES = ['markdown', 'canonical'];
@@ -78,6 +79,7 @@ export function lint(text, options = {}) {
 /**
  * 直せるものを直す（spec「リンター」の「自動修正」）。
  * - markdown と canonical は、往復変換（Markaki → Markdown → Markaki）で直す。
+ * - ja-text は、ルールごとに本文を置き換える（部首記号・互換漢字の置き換え、半角スペースの削除）。往復変換の後に行う。
  * - syntax の検査結果が1つでもあれば、書いた人の意図が分からないので、何も変えない。
  * @param {string} text Markakiの文章
  * @param {LintOptions} [options]
@@ -94,6 +96,10 @@ export function fix(text, options = {}) {
   const usesRoundTrip = RULES.some((rule) => ROUND_TRIP_CATEGORIES.includes(rule.category) && before.severities.get(rule.name) !== 'off');
   if (usesRoundTrip) {
     fixedText = roundTrip(fixedText);
+  }
+  const bodyFixRules = RULES.filter((rule) => rule.fixBody !== undefined && before.severities.get(rule.name) !== 'off');
+  if (bodyFixRules.length > 0) {
+    fixedText = fixBodies(fixedText, bodyFixRules);
   }
 
   const after = runLint(fixedText, options);
@@ -115,6 +121,29 @@ function roundTrip(text) {
   }
   const markdown = convertKeepingFrontMatter(text, {}, markakiToMarkdown);
   return convertKeepingFrontMatter(markdown, {}, markdownToMarkaki);
+}
+
+/**
+ * 本文を持つ行の本文を、ルールの fixBody で直す。コードブロック・テーブル・front matter は本文を持たないので変わらない。
+ * @param {string} text
+ * @param {{ fixBody: (body: string) => string }[]} rules
+ */
+function fixBodies(text, rules) {
+  const { lines, endsWithNewline } = splitLines(text);
+  for (const info of parseDocument(text).lines) {
+    if (info.body === null) {
+      continue;
+    }
+    let body = info.body;
+    for (const rule of rules) {
+      body = rule.fixBody(body);
+    }
+    if (body !== info.body) {
+      const line = lines[info.line - 1];
+      lines[info.line - 1] = line.slice(0, info.bodyStart) + body + line.slice(info.bodyStart + info.body.length);
+    }
+  }
+  return joinLines(lines, endsWithNewline);
 }
 
 /**
@@ -148,7 +177,7 @@ function runLint(text, options) {
         line: problem.line,
         column: problem.column,
         message: problem.message,
-        fixable: rule.fixable,
+        fixable: problem.fixable ?? rule.fixable,
       });
     });
   }
