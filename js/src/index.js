@@ -18,7 +18,7 @@ export { fix, lint } from './lint/index.js';
 
 // package.json の version と同じ値にする（js/test/version.test.js で確かめる）。
 // ブラウザでもそのまま読み込めるよう、package.json を読まずに直接書く。
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 /**
  * @typedef {object} Warning
