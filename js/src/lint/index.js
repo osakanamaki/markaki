@@ -109,6 +109,7 @@ export function fix(text, options = {}) {
 /**
  * 直し方を文章に当てる。
  * 同じ行の中で範囲が重なる直し方は、先のものだけを当てる（残りは検査し直した後の回で直す）。
+ * 文章の改行（CRLF か LF）と先頭のBOMは、元のまま保つ（直したところ以外を変えないため）。
  * @param {string} text
  * @param {{ line: number, fix: { start: number, end: number, text: string } | { deleteLine: true } }[]} problems
  * @returns {string}
@@ -151,7 +152,24 @@ function applyFixes(text, problems) {
   }
 
   const keptLines = lines.filter((_, index) => !deletedLines.has(index + 1));
-  return joinLines(keptLines, endsWithNewline);
+  return restoreTextFormat(joinLines(keptLines, endsWithNewline), text);
+}
+
+/**
+ * splitLines が LF にそろえ、BOMを取り除いた文章を、元の文章の改行とBOMに戻す。
+ * 改行は、元の文章に CRLF が1つでもあれば CRLF にする（Windows のメモ帳などで保存したファイル）。
+ * @param {string} normalized LF で、BOMのない文章
+ * @param {string} original 元の文章
+ */
+function restoreTextFormat(normalized, original) {
+  let result = normalized;
+  if (original.includes('\r\n')) {
+    result = result.replace(/\n/g, '\r\n');
+  }
+  if (original.startsWith('\uFEFF')) {
+    result = '\uFEFF' + result;
+  }
+  return result;
 }
 
 /**
