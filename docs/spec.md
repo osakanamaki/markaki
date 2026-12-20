@@ -347,6 +347,88 @@ tags:
 ■定例ミーティングのお知らせ
 ```
 
+## リンター
+
+Markakiは「変換方針4」のとおり、どんな文章もエラーにならず、何らかの形で解釈されます。人間は見た目の崩れで気づけますが、AIは変換結果を目で確かめないため、意図と違う解釈が黙って通ってしまいます。リンターは、そうした箇所や、Markakiらしくない書き方を指摘します。
+
+リンターは変換器と同じ行の読み方を使います。リンターと変換器で解釈がずれることはありません。
+
+### カテゴリと深刻度
+
+ルールは4つのカテゴリに分けます。深刻度と自動修正の有無はカテゴリで決まり、ルールごとの例外はありません。
+
+| カテゴリ | 入れる基準 | `recommended` | `strict` | 自動修正 |
+| --- | --- | --- | --- | --- |
+| `syntax`（文法） | 書いた人の意図と違う解釈になる | error | error | ×（意図が分からないため） |
+| `markdown`（Markdownの癖） | 受け付けるMarkdownの記号。Markakiの記号がある | warning | error | ○（往復変換） |
+| `canonical`（正規形） | 受け付けるが、往復変換で変わるMarkakiの書き方 | off | error | ○（往復変換） |
+| `ja-text`（日本語の文章） | Markakiの文法ではない、日本語の文章の問題 | off | error | 決まった形に直せるルールだけ |
+
+- `recommended` は人間が書くとき、`strict` はAIに書かせた結果を検査するときに使います。既定は `recommended` です。
+- 深刻度は `off`（検査しない）、`warning`、`error` の3つです。
+
+### 設定
+
+- 深刻度は「プリセット → カテゴリ → ルール」の順に上書きできます。
+- 文書ごとの設定は front matter に書きます。Markakiにはコメントの記法がないためです。設定は、引数の設定の後に重ねます。
+- front matter には、入れ子を使わず、1行に1つの設定を `markaki-lint.` で始まるキーで書きます。YAMLでもTOMLでも正しく読める書き方なので、リンターは `markaki-lint.` で始まる行だけを読みます。
+
+  ```yaml
+  ---
+  markaki-lint.preset: strict
+  markaki-lint.ja-text: off
+  markaki-lint.tab-indent: warning
+  ---
+  ```
+
+  ```toml
+  +++
+  markaki-lint.preset = "strict"
+  markaki-lint.ja-text = "off"
+  +++
+  ```
+
+- キーは `preset`、カテゴリ名、ルール名です。値は、`preset` なら `recommended` か `strict`、それ以外は `off` `warning` `error` です。値は引用符で囲んでも囲まなくてもかまいません。
+- 読めない設定の行（知らないキーや値）は無視し、検査結果に一覧として出します。
+- front matter で `off` にしたカテゴリやルールは、検査結果に一覧として出します。黙って検査を止められないようにするためです。
+- front matter の設定を無視することもできます（CLIの `--no-front-matter-config`）。AIが指摘を消すために front matter を書き足すことを防ぎます。
+
+### 検査しない範囲
+
+- front matter の中身
+- コードブロックとインラインコード
+- テーブル
+- URL とリンクの URL
+
+### 検査結果
+
+検査結果の1件は、次の形です。
+
+```json
+{
+  "rule": "tab-indent",
+  "category": "syntax",
+  "severity": "error",
+  "line": 2,
+  "column": 1,
+  "message": "字下げにタブが使われています。……全角スペースで字下げしてください。",
+  "fixable": false
+}
+```
+
+- `line` は、front matter を含めた元の入力の行番号（1始まり）です。
+- `column` は、行の中の桁（1始まり）です。言語によらず同じ桁になるよう、コードポイント単位で数えます（「𠮟」も1桁）。
+- `message` には、どう解釈されるかと、正しい書き方を必ず含めます。
+- `fixable` は、自動修正で直せるかどうかです。
+
+### ルール
+
+#### `syntax`（文法）
+
+| ルール | 検出するもの | どう解釈されるか |
+| --- | --- | --- |
+| `tab-indent` | 字下げのタブ | 幅が環境によって変わる（全角スペース1つ分として読む） |
+
 ## 拡張子と文字コード
 
 Markakiのファイルには `.kaki.txt` か `.kaki` の拡張子を使います。迷ったら `.kaki.txt` にします。

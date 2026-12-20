@@ -8,6 +8,8 @@ Markakiの変換器（JS版、今後のPython版など）が共通で使うテ�
 
 - `cases/*.json`：要素ごとのテストケース。ファイル名の順に実行します。
 - `case.schema.json`：ケースファイルのJSON Schema。JS版では `js/test/case-schema.test.js` で、各ケースファイルがこれに合うかを確かめます。
+- `lint/*.json`：リンターのテストケース（「リンターのテストケース」を参照）。
+- `lint.schema.json`：リンターのケースファイルのJSON Schema。JS版では `js/test/lint-schema.test.js` で確かめます。
 
 ## 形式
 
@@ -55,3 +57,33 @@ Markakiの変換器（JS版、今後のPython版など）が共通で使うテ�
 | `tab-indent` | Markaki → Markdown：行頭の字下げにタブが使われている（幅は全角スペース1つ＝2として扱う） |
 | `setext-heading` | Markdown → Markaki：Setext見出しの下線（段落の直後の `===` `---`）がある。見出しにはせず、本文か区切り線にする |
 | `html-tag` | Markdown → Markaki：`<strong>` `<em>` 以外のHTMLタグがある。文字のまま残す |
+
+## リンターのテストケース
+
+リンター（spec「リンター」）のケースは `lint/*.json` に書きます。
+
+```json
+{
+  "title": "syntax（文法）",
+  "cases": [
+    {
+      "id": "tab-indent-item",
+      "description": "字下げのタブ",
+      "markaki": "・a\n\t・b",
+      "diagnostics": [{ "rule": "tab-indent", "severity": "error", "line": 2, "column": 1 }]
+    }
+  ]
+}
+```
+
+| フィールド | 必須 | 内容 |
+| --- | --- | --- |
+| `id` | ○ | リンターのスイート全体で一意な識別子 |
+| `description` | ○ | 何を確かめるケースか |
+| `markaki` | ○ | 検査するMarkakiの文字列 |
+| `options` |  | リンターの設定。`preset`（`recommended`／`strict`）、`categories`、`rules`、`useFrontMatterConfig`。省略時は既定の設定（`recommended`） |
+| `diagnostics` | ○ | 出るべき検査結果の配列。各要素は `rule`、`severity`、`line`、`column`。行・桁・ルール名の順に並べる。出ないときは `[]` |
+| `frontMatterConfig` |  | front matter の設定の読み取り結果。`applied`（設定を使ったか）、`disabled`（`off` にしたカテゴリ・ルール）、`invalid`（読めなかった設定の行番号） |
+
+- `message` は実装ごとに言い回しが変わりうるため、比べません。
+- `column` はコードポイント単位で数えます（spec「リンター」の「検査結果」）。
