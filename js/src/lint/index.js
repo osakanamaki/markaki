@@ -1,15 +1,25 @@
 // Markakiのリンター（spec「リンター」）。
 //
 // - lint(text, options) : 文章を検査し、検査結果を返す
+// - fix(text, options)  : 直せるものを直し、直した文章と、残った検査結果を返す
 //
 // 行の読み方は変換器から受け取る（document.js）。ルールはカテゴリごとのファイル（rules/）に置く。
 
+import { splitLines } from '../chars.js';
+import { convertKeepingFrontMatter, findFrontMatterEnd } from '../front-matter.js';
+import { markakiToMarkdown } from '../markaki-to-markdown.js';
+import { markdownToMarkaki } from '../markdown-to-markaki.js';
 import { readFrontMatterSettings, resolveSeverities, validateSettings } from './config.js';
 import { parseDocument } from './document.js';
+import { CANONICAL_RULES } from './rules/canonical.js';
+import { MARKDOWN_RULES } from './rules/markdown.js';
 import { SYNTAX_RULES } from './rules/syntax.js';
 
 /** すべてのルール。カテゴリの順に並べる。 */
-export const RULES = [...SYNTAX_RULES];
+export const RULES = [...SYNTAX_RULES, ...MARKDOWN_RULES, ...CANONICAL_RULES];
+
+/** 往復変換で直すカテゴリ。 */
+const ROUND_TRIP_CATEGORIES = ['markdown', 'canonical'];
 
 const RULE_NAMES = new Set(RULES.map((rule) => rule.name));
 
@@ -53,6 +63,67 @@ const RULE_NAMES = new Set(RULES.map((rule) => rule.name));
  * @returns {LintResult}
  */
 export function lint(text, options = {}) {
+  const { result } = runLint(text, options);
+  return result;
+}
+
+/**
+ * @typedef {object} FixResult
+ * @property {string} text 直した文章（直さなかったときは元の文章）
+ * @property {boolean} fixed 文章を変えたか
+ * @property {Diagnostic[]} diagnostics 直した後に残った検査結果
+ * @property {FrontMatterConfigReport} frontMatterConfig
+ */
+
+/**
+ * 直せるものを直す（spec「リンター」の「自動修正」）。
+ * - markdown と canonical は、往復変換（Markaki → Markdown → Markaki）で直す。
+ * - syntax の検査結果が1つでもあれば、書いた人の意図が分からないので、何も変えない。
+ * @param {string} text Markakiの文章
+ * @param {LintOptions} [options]
+ * @returns {FixResult}
+ */
+export function fix(text, options = {}) {
+  const before = runLint(text, options);
+  const hasSyntaxProblem = before.result.diagnostics.some((diagnostic) => diagnostic.category === 'syntax');
+  if (hasSyntaxProblem) {
+    return { text, fixed: false, ...before.result };
+  }
+
+  let fixedText = text;
+  const usesRoundTrip = RULES.some((rule) => ROUND_TRIP_CATEGORIES.includes(rule.category) && before.severities.get(rule.name) !== 'off');
+  if (usesRoundTrip) {
+    fixedText = roundTrip(fixedText);
+  }
+
+  const after = runLint(fixedText, options);
+  return { text: fixedText, fixed: fixedText !== text, ...after.result };
+}
+
+/**
+ * Markaki → Markdown → Markaki の往復変換。変換器は出力を一通りの書き方にそろえるので、これで正規形になる。
+ * front matter は変えない（toMarkdown・toMarkaki と同じ）。
+ *
+ * 元の文書に front matter がないときは、戻すときも front matter の判定をしない。
+ * 「---」で始まる文書は、Markdownにすると区切り線が2本とも「---」になり、戻すときに front matter と読まれてしまうため。
+ * @param {string} text
+ */
+function roundTrip(text) {
+  const hasFrontMatter = findFrontMatterEnd(splitLines(text).lines) !== null;
+  if (!hasFrontMatter) {
+    return markdownToMarkaki(markakiToMarkdown(text, {}), {});
+  }
+  const markdown = convertKeepingFrontMatter(text, {}, markakiToMarkdown);
+  return convertKeepingFrontMatter(markdown, {}, markdownToMarkaki);
+}
+
+/**
+ * 検査の本体。fix() が深刻度を使うため、検査結果と一緒に返す。
+ * @param {string} text
+ * @param {LintOptions} options
+ * @returns {{ result: LintResult, severities: Map<string, string> }}
+ */
+function runLint(text, options) {
   const argumentSettings = { preset: options.preset, categories: options.categories, rules: options.rules };
   validateSettings(argumentSettings, RULE_NAMES);
 
@@ -83,7 +154,7 @@ export function lint(text, options = {}) {
   }
   diagnostics.sort(compareDiagnostics);
 
-  return {
+  const result = {
     diagnostics,
     frontMatterConfig: {
       applied,
@@ -92,6 +163,7 @@ export function lint(text, options = {}) {
       invalid: frontMatter.invalid,
     },
   };
+  return { result, severities };
 }
 
 /** 検査結果を、行・桁・ルール名の順に並べる。 */

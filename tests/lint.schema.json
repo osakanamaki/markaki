@@ -7,6 +7,7 @@
   "properties": {
     "$schema": { "type": "string" },
     "title": { "type": "string" },
+    "options": { "$ref": "#/$defs/options" },
     "cases": {
       "type": "array",
       "items": {
@@ -19,6 +20,7 @@
           "markaki": { "type": "string" },
           "options": { "$ref": "#/$defs/options" },
           "diagnostics": { "$ref": "#/$defs/diagnostics" },
+          "fixed": { "type": "string" },
           "frontMatterConfig": { "$ref": "#/$defs/frontMatterConfig" }
         }
       }

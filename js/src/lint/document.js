@@ -3,7 +3,7 @@
 // 行の読み方は、変換器（markaki-to-markdown.js）の onLine から受け取る。
 // リンターが自分で行を読み直さないので、リンターと変換器で解釈がずれない。
 
-import { splitLines } from '../chars.js';
+import { joinLines, splitLines } from '../chars.js';
 import { findFrontMatterEnd } from '../front-matter.js';
 import { markakiToMarkdown } from '../markaki-to-markdown.js';
 
@@ -20,13 +20,13 @@ import { markakiToMarkdown } from '../markaki-to-markdown.js';
  * @returns {LintDocument}
  */
 export function parseDocument(source) {
-  const { lines } = splitLines(source);
+  const { lines, endsWithNewline } = splitLines(source);
   const frontMatterEnd = findFrontMatterEnd(lines);
 
   // front matter は検査しない。本文だけを変換器に読ませ、行番号を元の入力に合わせる
   const bodyStartIndex = frontMatterEnd === null ? 0 : frontMatterEnd + 1;
   const lineOffset = bodyStartIndex;
-  const bodySource = lines.slice(bodyStartIndex).join('\n');
+  const bodySource = joinLines(lines.slice(bodyStartIndex), endsWithNewline);
 
   const lineInfos = [];
   const warnings = [];

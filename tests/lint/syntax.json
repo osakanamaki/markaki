@@ -1,5 +1,6 @@
 {
   "title": "syntax（文法）",
+  "options": { "categories": { "markdown": "off" } },
   "cases": [
     { "id": "tab-indent-item", "description": "字下げのタブ", "markaki": "・a\n\t・b", "diagnostics": [{ "rule": "tab-indent", "severity": "error", "line": 2, "column": 1 }] },
     { "id": "tab-indent-after-spaces", "description": "スペースの後のタブも字下げのタブ", "markaki": "・a\n　\t・b", "diagnostics": [{ "rule": "tab-indent", "severity": "error", "line": 2, "column": 1 }] },
