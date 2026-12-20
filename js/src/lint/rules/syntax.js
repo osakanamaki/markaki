@@ -8,10 +8,18 @@ import { columnInLine, findAll, lineStartBodies, linesWithBody, maskUncheckedPar
  * @typedef {object} Rule
  * @property {string} name
  * @property {string} category
- * @property {boolean} fixable 自動修正できるか
- * @property {(document: import('../document.js').LintDocument, report: (problem: { line: number, column: number, message: string, fixable?: boolean }) => void) => void} check
- *           problem.fixable を渡すと、その検査結果だけ fixable を変えられる（ja-radical の、漢字に戻せない部首など）
- * @property {(body: string) => string} [fixBody] 本文を直す（ja-text のうち、直す先が1つに決まるルールだけ持つ）
+ * @property {(document: import('../document.js').LintDocument, report: (problem: Problem) => void) => void} check
+ */
+
+/**
+ * ルールが報告する問題。
+ * fix を持つものだけが自動修正（fix()）で直る。syntax のルールは意図が分からないので fix を持たない。
+ * @typedef {object} Problem
+ * @property {number} line
+ * @property {number} column
+ * @property {string} message
+ * @property {{ start: number, end: number, text: string } | { deleteLine: true }} [fix]
+ *           直し方。start・end は、その行（LineInfo.text）の中の位置（UTF-16の添字）。deleteLine はその行を消す
  */
 
 /** 1つの番号の中で、全角と半角の数字が混ざったもの（「1０」「１0」）。 */
@@ -40,7 +48,6 @@ const MIXED_WIDTH_MARKERS = [
 const mixedWidthMarker = {
   name: 'mixed-width-marker',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const { info, text, start } of lineStartBodies(document)) {
       for (const { pattern, suggestion } of MIXED_WIDTH_MARKERS) {
@@ -82,7 +89,6 @@ const MARKERS_WITHOUT_SPACE = [
 const markerWithoutSpace = {
   name: 'marker-without-space',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const { info, text, start } of lineStartBodies(document)) {
       for (const { pattern, example } of MARKERS_WITHOUT_SPACE) {
@@ -104,7 +110,6 @@ const markerWithoutSpace = {
 const taskWithoutSpace = {
   name: 'task-without-space',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const info of document.lines) {
       if (info.marker === null || info.marker.form !== 'markdown-bullet') {
@@ -126,7 +131,6 @@ const taskWithoutSpace = {
 const halfwidthParenNumber = {
   name: 'halfwidth-paren-number',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const { info, text, start } of lineStartBodies(document)) {
       const match = /^\([0-9]+\)/.exec(text);
@@ -145,7 +149,6 @@ const halfwidthParenNumber = {
 const halfwidthRule = {
   name: 'halfwidth-rule',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const { info, text, start } of lineStartBodies(document)) {
       if (/^[=＝]{3,}$/.test(text) && text.includes('=')) {
@@ -163,7 +166,6 @@ const halfwidthRule = {
 const setextHeading = {
   name: 'setext-heading',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     document.lines.forEach((info, index) => {
       const previous = document.lines[index - 1];
@@ -192,6 +194,24 @@ const ASTERISK_ITALIC_PATTERN = /(?<![*\\\p{N}])\*(?![\s*])[^*]+?(?<![\s*\\])\*(
  */
 const UNDERSCORE_ITALIC_PATTERN = /(?<![\p{L}\p{N}_\\])_(?![\s_])[^_]+?(?<![\s_\\])_(?![A-Za-z0-9_])/gu;
 
+/**
+ * 顔文字（「(*^_^*)」「（*´ω｀*）」）かどうか。顔文字は斜体のつもりで書いたものではないので、指摘しない。
+ * - 記号の間に文字（\p{L}）が1つもない：「*^_^*」
+ * - 記号のすぐ外側が括弧で囲まれている：「(*…*)」「（*…*）」
+ * @param {string} text
+ * @param {number} start 斜体の候補の始まりの位置
+ * @param {string} candidate 斜体の候補（記号を含む）
+ */
+function isKaomoji(text, start, candidate) {
+  const inner = candidate.slice(1, -1);
+  if (!/\p{L}/u.test(inner)) {
+    return true;
+  }
+  const before = text[start - 1];
+  const after = text[start + candidate.length];
+  return (before === '(' || before === '（') && (after === ')' || after === '）');
+}
+
 /** 太字の対を、同じ長さの空白に置き換える（位置を保つため）。 */
 function removeStrongPairs(text) {
   return text.replace(STRONG_PAIR_PATTERN, (match) => ' '.repeat(match.length));
@@ -201,12 +221,12 @@ function removeStrongPairs(text) {
 const unsupportedItalic = {
   name: 'unsupported-italic',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const info of linesWithBody(document)) {
       const text = removeStrongPairs(maskUncheckedParts(info.body));
       const matches = [...findAll(ASTERISK_ITALIC_PATTERN, text), ...findAll(UNDERSCORE_ITALIC_PATTERN, text)];
-      for (const match of matches.sort((a, b) => a.index - b.index)) {
+      const italics = matches.filter((match) => !isKaomoji(text, match.index, match[0]));
+      for (const match of italics.sort((a, b) => a.index - b.index)) {
         const inner = info.body.slice(match.index + 1, match.index + match[0].length - 1);
         report({
           line: info.line,
@@ -222,7 +242,6 @@ const unsupportedItalic = {
 const unsupportedIndentedCode = {
   name: 'unsupported-indented-code',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const info of document.lines) {
       let text;
@@ -253,7 +272,6 @@ const HTML_TAG_PATTERN = /<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?\/?>|<!--/g;
 const unsupportedHtml = {
   name: 'unsupported-html',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const info of linesWithBody(document)) {
       for (const match of findAll(HTML_TAG_PATTERN, maskUncheckedParts(info.body))) {
@@ -271,7 +289,6 @@ const unsupportedHtml = {
 const unpairedStrong = {
   name: 'unpaired-strong',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const info of linesWithBody(document)) {
       const text = removeStrongPairs(maskUncheckedParts(info.body));
@@ -295,7 +312,6 @@ const BRACKET_PAIRS = [
 const unclosedBracket = {
   name: 'unclosed-bracket',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const info of linesWithBody(document)) {
       const text = maskUncheckedParts(info.body);
@@ -351,7 +367,6 @@ function collectFootnotes(document) {
 const footnoteUndefined = {
   name: 'footnote-undefined',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     const { references, definitions } = collectFootnotes(document);
     const definedLabels = new Set(definitions.map((definition) => definition.label));
@@ -371,7 +386,6 @@ const footnoteUndefined = {
 const footnoteUnused = {
   name: 'footnote-unused',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     const { references, definitions } = collectFootnotes(document);
     const referencedLabels = new Set(references.map((reference) => reference.label));
@@ -391,7 +405,6 @@ const footnoteUnused = {
 const footnoteDuplicate = {
   name: 'footnote-duplicate',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     const { definitions } = collectFootnotes(document);
     const seenLabels = new Set();
@@ -416,7 +429,6 @@ const footnoteDuplicate = {
 const tabIndent = {
   name: 'tab-indent',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     // 変換器の警告（tab-indent）をそのまま使う
     for (const warning of document.warnings) {
@@ -435,7 +447,6 @@ const tabIndent = {
 const ambiguousIndent = {
   name: 'ambiguous-indent',
   category: 'syntax',
-  fixable: false,
   check(document, report) {
     for (const info of document.lines) {
       if (info.kind === 'list-item' && info.item.previousIndentWidth !== null && info.item.indentWidth === info.item.previousIndentWidth + 1) {

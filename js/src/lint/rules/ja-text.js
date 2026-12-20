@@ -1,5 +1,5 @@
 // カテゴリ ja-text（日本語の文章）：Markakiの文法ではないが、日本語の文章として守ったほうがよいもの。
-// 直す先が1つに決まるルールだけ、自動修正する（fixBody）。
+// 直す先が1つに決まるものだけ、指摘した字やスペースを書き換えて直す（fix）。
 
 import { MASK_CHARACTER, columnInLine, linesWithBody, maskUncheckedParts } from './helpers.js';
 
@@ -81,31 +81,28 @@ function* checkedCharacters(body) {
   }
 }
 
-/**
- * 本文の字を1字ずつ置き換える。検査しない部分は変えない。
- * @param {string} body
- * @param {(ch: string) => string} replace
- */
-function replaceCharacters(body, replace) {
-  const masked = maskUncheckedParts(body);
-  let result = '';
-  let index = 0;
-  for (const ch of body) {
-    result += masked[index] === MASK_CHARACTER ? ch : replace(ch);
-    index += ch.length;
-  }
-  return result;
-}
-
 // ---------------------------------------------------------------------------
 // ルール
 // ---------------------------------------------------------------------------
+
+/**
+ * 日本語の漢字として使える字か（ja-non-japanese-kanji で指摘しない字か）。
+ * 直した先がこの集合にないときは、別の問題を作るだけなので直さない（例：「⻳」の NFKC は簡体字の「龟」）。
+ * @param {string} ch
+ */
+function isJapaneseKanji(ch) {
+  return getShiftJisKanji().has(ch) || JOYO_KANJI_OUTSIDE_SHIFT_JIS.has(ch);
+}
+
+/** 字のコードポイントの表記（「U+2F47」）。 */
+function codePointLabel(ch) {
+  return 'U+' + ch.codePointAt(0).toString(16).toUpperCase();
+}
 
 /** @type {import('./syntax.js').Rule} */
 const jaRadical = {
   name: 'ja-radical',
   category: 'ja-text',
-  fixable: true,
   check(document, report) {
     for (const info of linesWithBody(document)) {
       for (const { ch, index } of checkedCharacters(info.body)) {
@@ -113,21 +110,20 @@ const jaRadical = {
           continue;
         }
         const kanji = ch.normalize('NFKC');
-        const canFix = kanji !== ch;
-        const code = 'U+' + ch.codePointAt(0).toString(16).toUpperCase();
-        report({
+        const start = info.bodyStart + index;
+        const problem = {
           line: info.line,
-          column: columnInLine(info, info.bodyStart + index),
-          message: canFix
-            ? `「${ch}」（${code}）は漢字ではなく部首の記号です。見た目は同じでも、検索や読み上げで別の字として扱われます。漢字の「${kanji}」に置き換えてください。`
-            : `「${ch}」（${code}）は漢字ではなく部首の記号です。見た目は同じでも、検索や読み上げで別の字として扱われます。対応する漢字に置き換えてください。`,
-          fixable: canFix,
-        });
+          column: columnInLine(info, start),
+          message: `「${ch}」（${codePointLabel(ch)}）は漢字ではなく部首の記号です。見た目は同じでも、検索や読み上げで別の字として扱われます。対応する漢字に置き換えてください。`,
+        };
+        // NFKC で日本語の漢字に戻せるときだけ直す
+        if (kanji !== ch && isJapaneseKanji(kanji)) {
+          problem.message = `「${ch}」（${codePointLabel(ch)}）は漢字ではなく部首の記号です。見た目は同じでも、検索や読み上げで別の字として扱われます。漢字の「${kanji}」に置き換えてください。`;
+          problem.fix = { start, end: start + ch.length, text: kanji };
+        }
+        report(problem);
       }
     }
-  },
-  fixBody(body) {
-    return replaceCharacters(body, (ch) => (isRadical(ch) ? ch.normalize('NFKC') : ch));
   },
 };
 
@@ -135,23 +131,25 @@ const jaRadical = {
 const jaCompatIdeograph = {
   name: 'ja-compat-ideograph',
   category: 'ja-text',
-  fixable: true,
   check(document, report) {
     for (const info of linesWithBody(document)) {
       for (const { ch, index } of checkedCharacters(info.body)) {
-        if (isReplaceableCompatibilityIdeograph(ch)) {
-          const code = 'U+' + ch.codePointAt(0).toString(16).toUpperCase();
-          report({
-            line: info.line,
-            column: columnInLine(info, info.bodyStart + index),
-            message: `「${ch}」（${code}）はCJK互換漢字です。正規化（NFC）されると別の字「${ch.normalize('NFC')}」に変わるため、検索や比較で一致しないことがあります。「${ch.normalize('NFC')}」に置き換えてください。`,
-          });
+        if (!isReplaceableCompatibilityIdeograph(ch)) {
+          continue;
         }
+        const normalized = ch.normalize('NFC');
+        const start = info.bodyStart + index;
+        const problem = {
+          line: info.line,
+          column: columnInLine(info, start),
+          message: `「${ch}」（${codePointLabel(ch)}）はCJK互換漢字です。正規化（NFC）されると別の字「${normalized}」に変わるため、検索や比較で一致しないことがあります。「${normalized}」に置き換えてください。`,
+        };
+        if (isJapaneseKanji(normalized)) {
+          problem.fix = { start, end: start + ch.length, text: normalized };
+        }
+        report(problem);
       }
     }
-  },
-  fixBody(body) {
-    return replaceCharacters(body, (ch) => (isReplaceableCompatibilityIdeograph(ch) ? ch.normalize('NFC') : ch));
   },
 };
 
@@ -159,12 +157,10 @@ const jaCompatIdeograph = {
 const jaNonJapaneseKanji = {
   name: 'ja-non-japanese-kanji',
   category: 'ja-text',
-  fixable: false,
   check(document, report) {
-    const allowed = getShiftJisKanji();
     for (const info of linesWithBody(document)) {
       for (const { ch, index } of checkedCharacters(info.body)) {
-        if (isKanji(ch) && !allowed.has(ch) && !JOYO_KANJI_OUTSIDE_SHIFT_JIS.has(ch)) {
+        if (isKanji(ch) && !isJapaneseKanji(ch)) {
           report({
             line: info.line,
             column: columnInLine(info, info.bodyStart + index),
@@ -177,7 +173,7 @@ const jaNonJapaneseKanji = {
 };
 
 /**
- * 半角スペースを指摘するルールを作る。
+ * 半角スペースを指摘するルールを作る。直し方は、そのスペースを取り除くこと。
  * @param {string} name
  * @param {RegExp} pattern 半角スペースの並びに合う正規表現（前後の字は先読み・後読みで書く）
  * @param {string} message
@@ -186,23 +182,18 @@ function spaceRule(name, pattern, message) {
   return {
     name,
     category: 'ja-text',
-    fixable: true,
     check(document, report) {
       for (const info of linesWithBody(document)) {
         for (const match of maskUncheckedParts(info.body).matchAll(pattern)) {
-          report({ line: info.line, column: columnInLine(info, info.bodyStart + match.index), message });
+          const start = info.bodyStart + match.index;
+          report({
+            line: info.line,
+            column: columnInLine(info, start),
+            message,
+            fix: { start, end: start + match[0].length, text: '' },
+          });
         }
       }
-    },
-    fixBody(body) {
-      // 検査しない部分を除いた文字列で半角スペースの位置を見つけ、その位置を本文から取り除く
-      let result = '';
-      let copiedUntil = 0;
-      for (const match of maskUncheckedParts(body).matchAll(pattern)) {
-        result += body.slice(copiedUntil, match.index);
-        copiedUntil = match.index + match[0].length;
-      }
-      return result + body.slice(copiedUntil);
     },
   };
 }
