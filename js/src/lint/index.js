@@ -9,11 +9,12 @@ import { joinLines, splitLines } from '../chars.js';
 import { readFrontMatterSettings, resolveSeverities, validateSettings } from './config.js';
 import { parseDocument } from './document.js';
 import { CANONICAL_RULES } from './rules/canonical.js';
+import { JA_TEXT_RULES } from './rules/ja-text.js';
 import { MARKDOWN_RULES } from './rules/markdown.js';
 import { SYNTAX_RULES } from './rules/syntax.js';
 
 /** すべてのルール。カテゴリの順に並べる。 */
-export const RULES = [...SYNTAX_RULES, ...MARKDOWN_RULES, ...CANONICAL_RULES];
+export const RULES = [...SYNTAX_RULES, ...MARKDOWN_RULES, ...CANONICAL_RULES, ...JA_TEXT_RULES];
 
 /** fix() が直しては検査し直すのを繰り返す回数の上限（直すたびに直せるものは減るので、普通は数回で終わる）。 */
 const MAX_FIX_PASSES = 10;

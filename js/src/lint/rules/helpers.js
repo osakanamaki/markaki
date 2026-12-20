@@ -4,7 +4,7 @@ import { BARE_URL_PATTERN, CODE_SPAN_PATTERN, LINK_PATTERN } from '../../inline.
 import { columnAt } from '../document.js';
 
 /** 検査しない部分（インラインコード・リンク・URL）を置き換える文字。私用領域の文字なので本文には出てこない。 */
-const MASK_CHARACTER = '';
+export const MASK_CHARACTER = '\uE002';
 
 /**
  * 本文のうち、検査しない部分（インラインコード・リンク・URL）を同じ長さの記号に置き換える。
