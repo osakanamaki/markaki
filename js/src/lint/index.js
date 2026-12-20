@@ -6,12 +6,14 @@
 // 行の読み方は変換器から受け取る（document.js）。ルールはカテゴリごとのファイル（rules/）に置く。
 
 import { joinLines, splitLines } from '../chars.js';
-import { readFrontMatterSettings, resolveSeverities, validateSettings } from './config.js';
+import { LintConfigError, readFrontMatterSettings, resolveSeverities, validateSettings } from './config.js';
 import { parseDocument } from './document.js';
 import { CANONICAL_RULES } from './rules/canonical.js';
 import { JA_TEXT_RULES } from './rules/ja-text.js';
 import { MARKDOWN_RULES } from './rules/markdown.js';
 import { SYNTAX_RULES } from './rules/syntax.js';
+
+export { LintConfigError };
 
 /** すべてのルール。カテゴリの順に並べる。 */
 export const RULES = [...SYNTAX_RULES, ...MARKDOWN_RULES, ...CANONICAL_RULES, ...JA_TEXT_RULES];

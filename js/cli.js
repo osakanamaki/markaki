@@ -10,11 +10,14 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { fix, lint } from './src/index.js';
+import { LintConfigError, fix, lint } from './src/index.js';
 
 const EXIT_OK = 0;
 const EXIT_LINT_ERROR = 1;
-const EXIT_USAGE_ERROR = 2;
+const EXIT_CANNOT_RUN = 2;
+
+/** parseArgs が、引数の誤りのときに投げる例外のコード。 */
+const PARSE_ARGS_ERROR_CODES = ['ERR_PARSE_ARGS_UNKNOWN_OPTION', 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE', 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL'];
 
 const USAGE = `使い方：markaki lint [ファイル...] [オプション]
 
@@ -50,11 +53,14 @@ function run(args, io) {
   try {
     return runCommand(args, io);
   } catch (error) {
-    if (error instanceof UsageError || error instanceof TypeError || error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION' || error.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE') {
+    // 使い方の誤り（引数・設定・読めないファイル）は、メッセージだけを出す
+    if (error instanceof UsageError || error instanceof LintConfigError || PARSE_ARGS_ERROR_CODES.includes(error.code)) {
       io.stderr(`markaki: ${error.message}\n`);
-      return EXIT_USAGE_ERROR;
+      return EXIT_CANNOT_RUN;
     }
-    throw error;
+    // それ以外はリンターの不具合なので、原因を追えるようスタックトレースを出す
+    io.stderr(`markaki: 内部エラーが起きました。不具合の可能性があります。\n${error.stack ?? error}\n`);
+    return EXIT_CANNOT_RUN;
   }
 }
 

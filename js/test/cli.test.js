@@ -93,6 +93,14 @@ test('ファイルを --fix すると、ファイルを上書きする', () => {
   });
 });
 
+test('ファイルを --fix しても、改行（CRLF）とBOMは元のまま', () => {
+  withTempFile('\uFEFF今日は 晴れ\r\n- あ\r\n', (filePath) => {
+    const result = runCli(['lint', '--preset', 'strict', '--fix', filePath]);
+    assert.equal(result.code, 0);
+    assert.equal(readFileSync(filePath, 'utf8'), '\uFEFF今日は晴れ\r\n・あ\r\n');
+  });
+});
+
 test('syntax の指摘があると、--fix してもファイルを変えない', () => {
   withTempFile('- りんご\n(1)あ\n', (filePath) => {
     const result = runCli(['lint', '--fix', filePath]);

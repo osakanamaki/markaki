@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fix, lint, toMarkdown } from '../src/index.js';
+import { LintConfigError, fix, lint, toMarkdown } from '../src/index.js';
 
 const LINT_CASES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'tests', 'lint');
 
@@ -91,10 +91,10 @@ test('spec と README のサンプル（tests/cases/sample.json）は、strict �
 });
 
 test('引数の設定が誤っていれば、例外を投げる', () => {
-  assert.throws(() => lint('あ', { preset: 'loose' }), TypeError);
-  assert.throws(() => lint('あ', { categories: { style: 'error' } }), TypeError);
-  assert.throws(() => lint('あ', { rules: { 'no-such-rule': 'error' } }), TypeError);
-  assert.throws(() => lint('あ', { rules: { 'tab-indent': 'on' } }), TypeError);
+  assert.throws(() => lint('あ', { preset: 'loose' }), LintConfigError);
+  assert.throws(() => lint('あ', { categories: { style: 'error' } }), LintConfigError);
+  assert.throws(() => lint('あ', { rules: { 'no-such-rule': 'error' } }), LintConfigError);
+  assert.throws(() => lint('あ', { rules: { 'tab-indent': 'on' } }), LintConfigError);
 });
 
 test('fix() は syntax の指摘があると、文章を変えない', () => {
