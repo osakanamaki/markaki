@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Markaki リンターのテストケースファイル",
+  "type": "object",
+  "required": ["title", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "title": { "type": "string" },
+    "options": { "$ref": "#/$defs/options" },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "description", "markaki", "diagnostics"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "description": { "type": "string" },
+          "markaki": { "type": "string" },
+          "options": { "$ref": "#/$defs/options" },
+          "diagnostics": { "$ref": "#/$defs/diagnostics" },
+          "fixed": { "type": "string" },
+          "frontMatterConfig": { "$ref": "#/$defs/frontMatterConfig" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preset": { "enum": ["recommended", "strict"] },
+        "categories": { "type": "object" },
+        "rules": { "type": "object" },
+        "useFrontMatterConfig": { "type": "boolean" }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule", "severity", "line", "column"],
+        "additionalProperties": false,
+        "properties": {
+          "rule": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "severity": { "enum": ["warning", "error"] },
+          "line": { "type": "integer", "minimum": 1 },
+          "column": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "frontMatterConfig": {
+      "type": "object",
+      "required": ["applied", "disabled", "invalid"],
+      "additionalProperties": false,
+      "properties": {
+        "applied": { "type": "boolean" },
+        "disabled": { "type": "array", "items": { "type": "string" } },
+        "invalid": { "type": "array", "items": { "type": "integer", "minimum": 1 } }
+      }
+    }
+  }
+}
