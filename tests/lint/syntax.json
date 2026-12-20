@@ -29,6 +29,8 @@
     { "id": "setext-heading-after-blank", "description": "空行の後の「---」は指摘しない", "markaki": "本文\n\n---", "diagnostics": [] },
     { "id": "unsupported-italic", "description": "「*文*」と「_文_」", "markaki": "*斜体*です\n_斜体_です", "diagnostics": [{ "rule": "unsupported-italic", "severity": "error", "line": 1, "column": 1 }, { "rule": "unsupported-italic", "severity": "error", "line": 2, "column": 1 }] },
     { "id": "unsupported-italic-not-italic", "description": "斜体にならない書き方は指摘しない（計算式、単語の中の「_」、太字、URL）", "markaki": "5*3*2\nsnake_case_name\nファイル_名_です\n**太字**\nhttps://example.com/a_b_c", "diagnostics": [] },
+    { "id": "unsupported-italic-kaomoji", "description": "顔文字は指摘しない（記号の間に文字がない、括弧のすぐ内側にある）", "markaki": "顔文字(*^_^*)です\n（*´ω｀*）よろしく\n(_ _)おじぎ", "diagnostics": [] },
+    { "id": "unsupported-italic-in-paren", "description": "括弧の中でも、記号のすぐ外側が括弧でなければ斜体として指摘する", "markaki": "（注：*斜体*です）", "diagnostics": [{ "rule": "unsupported-italic", "severity": "error", "line": 1, "column": 4 }] },
     { "id": "unsupported-indented-code", "description": "行頭の半角スペース4つ", "markaki": "    コード", "diagnostics": [{ "rule": "unsupported-indented-code", "severity": "error", "line": 1, "column": 1 }] },
     { "id": "unsupported-indented-code-fullwidth", "description": "全角スペースの字下げは指摘しない", "markaki": "　　本文", "diagnostics": [] },
     { "id": "unsupported-html", "description": "HTMLタグ", "markaki": "改行<br>です\n<b>太字</b>", "diagnostics": [{ "rule": "unsupported-html", "severity": "error", "line": 1, "column": 3 }, { "rule": "unsupported-html", "severity": "error", "line": 2, "column": 1 }, { "rule": "unsupported-html", "severity": "error", "line": 2, "column": 6 }] },
