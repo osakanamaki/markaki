@@ -1,0 +1,17 @@
+{
+  "title": "markdown（Markdownの癖）",
+  "cases": [
+    { "id": "md-heading", "description": "Markdownの見出し", "markaki": "# 見出し\n## 中見出し\n#### 小見出し", "diagnostics": [{ "rule": "md-heading", "severity": "warning", "line": 1, "column": 1 }, { "rule": "md-heading", "severity": "warning", "line": 2, "column": 1 }, { "rule": "md-heading", "severity": "warning", "line": 3, "column": 1 }], "fixed": "■見出し\n◆中見出し\n▼▼小見出し" },
+    { "id": "md-heading-in-quote", "description": "引用の中の見出し", "markaki": "＞# 見出し", "diagnostics": [{ "rule": "md-heading", "severity": "warning", "line": 1, "column": 2 }], "fixed": "＞■見出し" },
+    { "id": "md-list", "description": "Markdownの箇条書き", "markaki": "- a\n* b\n+ c", "diagnostics": [{ "rule": "md-list", "severity": "warning", "line": 1, "column": 1 }, { "rule": "md-list", "severity": "warning", "line": 2, "column": 1 }, { "rule": "md-list", "severity": "warning", "line": 3, "column": 1 }], "fixed": "・a\n・b\n・c" },
+    { "id": "md-ordered-list", "description": "Markdownの番号付きリスト", "markaki": "1. a\n2) b", "diagnostics": [{ "rule": "md-ordered-list", "severity": "warning", "line": 1, "column": 1 }, { "rule": "md-ordered-list", "severity": "warning", "line": 2, "column": 1 }], "fixed": "１）a\n２）b" },
+    { "id": "md-task", "description": "Markdownのチェックリスト", "markaki": "- [ ] a\n- [x] b\n- [X] c\n- [-] d\n- [?] e", "diagnostics": [{ "rule": "md-task", "severity": "warning", "line": 1, "column": 1 }, { "rule": "md-task", "severity": "warning", "line": 2, "column": 1 }, { "rule": "md-task", "severity": "warning", "line": 3, "column": 1 }, { "rule": "md-task", "severity": "warning", "line": 4, "column": 1 }, { "rule": "md-task", "severity": "warning", "line": 5, "column": 1 }], "fixed": "未）a\n済）b\n済）c\n止）d\n？）e" },
+    { "id": "md-quote", "description": "Markdownの引用", "markaki": "> 引用\n> > 入れ子", "diagnostics": [{ "rule": "md-quote", "severity": "warning", "line": 1, "column": 1 }, { "rule": "md-quote", "severity": "warning", "line": 2, "column": 1 }], "fixed": "＞引用\n＞＞入れ子" },
+    { "id": "md-rule", "description": "Markdownの区切り線", "markaki": "---\n\n***", "diagnostics": [{ "rule": "md-rule", "severity": "warning", "line": 1, "column": 1 }, { "rule": "md-rule", "severity": "warning", "line": 3, "column": 1 }], "fixed": "＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝\n\n＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝" },
+    { "id": "md-strong", "description": "Markdownの太字", "markaki": "これは**重要**です", "diagnostics": [{ "rule": "md-strong", "severity": "warning", "line": 1, "column": 4 }], "fixed": "これは【重要】です" },
+    { "id": "md-footnote", "description": "Markdownの脚注（参照と内容）", "markaki": "本文[^1]\n\n[^1]: 注", "diagnostics": [{ "rule": "md-footnote", "severity": "warning", "line": 1, "column": 3 }, { "rule": "md-footnote", "severity": "warning", "line": 3, "column": 1 }], "fixed": "本文（※１）\n\n※１）注" },
+    { "id": "md-footnote-label", "description": "番号でない脚注はMarkakiで書けないので指摘しない", "markaki": "本文[^note]\n\n[^note]: 注", "diagnostics": [] },
+    { "id": "md-valid", "description": "Markakiの記号は指摘しない", "markaki": "■見出し\n・a\n１）b\n未）c\n＞d\n【e】", "diagnostics": [] },
+    { "id": "md-in-code", "description": "コードの中は検査しない", "markaki": "```\n# a\n- b\n```\n`**c**`", "diagnostics": [] }
+  ]
+}

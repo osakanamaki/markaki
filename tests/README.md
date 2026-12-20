@@ -83,7 +83,9 @@ Markakiの変換器（JS版、今後のPython版など）が共通で使うテ�
 | `markaki` | ○ | 検査するMarkakiの文字列 |
 | `options` |  | リンターの設定。`preset`（`recommended`／`strict`）、`categories`、`rules`、`useFrontMatterConfig`。省略時は既定の設定（`recommended`） |
 | `diagnostics` | ○ | 出るべき検査結果の配列。各要素は `rule`、`severity`、`line`、`column`。行・桁・ルール名の順に並べる。出ないときは `[]` |
+| `fixed` |  | 自動修正（`fix`）の後の文章 |
 | `frontMatterConfig` |  | front matter の設定の読み取り結果。`applied`（設定を使ったか）、`disabled`（`off` にしたカテゴリ・ルール）、`invalid`（読めなかった設定の行番号） |
 
+- ファイルの最上位にも `options` を書けます。各ケースでは、ファイルの `options` にケースの `options` を重ねた設定を使います（同じキーはケースが優先）。ほかのカテゴリの指摘が混ざらないよう、カテゴリごとのファイルで使います。
 - `message` は実装ごとに言い回しが変わりうるため、比べません。
 - `column` はコードポイント単位で数えます（spec「リンター」の「検査結果」）。

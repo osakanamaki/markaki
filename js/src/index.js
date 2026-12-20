@@ -4,6 +4,7 @@
  * - toMarkdown(markakiText, options) : Markaki → Markdown
  * - toMarkaki(markdownText, options) : Markdown → Markaki
  * - lint(markakiText, options)       : Markakiの文章を検査する（js/src/lint/）
+ * - fix(markakiText, options)        : 直せるものを直す（js/src/lint/）
  *
  * 文書の先頭の front matter（YAML・TOML）は、両方向とも一字も変えずに出力する。
  * options.onWarning を渡すと、変換中の警告を { code, line, message } の形で受け取れる。
@@ -13,7 +14,7 @@ import { convertKeepingFrontMatter } from './front-matter.js';
 import { markakiToMarkdown } from './markaki-to-markdown.js';
 import { markdownToMarkaki } from './markdown-to-markaki.js';
 
-export { lint } from './lint/index.js';
+export { fix, lint } from './lint/index.js';
 
 // package.json の version と同じ値にする（js/test/version.test.js で確かめる）。
 // ブラウザでもそのまま読み込めるよう、package.json を読まずに直接書く。
